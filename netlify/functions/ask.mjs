@@ -6,8 +6,8 @@
 //      open proxy for arbitrary addresses),
 //   2. routes the question to the matching Dream Neighborhood Data tools
 //      (the same tools an AI assistant calls over MCP),
-//   3. calls the REST API server-side with DN_DATA_API_KEY (a fair-housing
-//      compliant key stored as a Netlify environment variable), and
+//   3. calls the REST API server-side with DN_DATA_API_KEY (a compliant
+//      key stored as a Netlify environment variable), and
 //   4. returns a short, readable answer plus the tool calls it made.
 //
 // Compliant mode only: the API already omits protected-class fields for a
@@ -79,6 +79,8 @@ const grade = (g) => {
   if (s === "-1" || s === "PK") return "PK";
   if (s === "0" || s === "KG") return "K";
   if (s === "UG" || s === "") return null;
+  if (s === "TK") return "TK";
+  if (Number.isNaN(Number(s))) return null;
   return String(Number(s));
 };
 const gradeSpan = (lo, hi) => {
@@ -91,18 +93,23 @@ const firstSentences = (t, n = 2) => (t || "").split(/(?<=[.!?])\s+/).slice(0, n
 
 // ---------- intent routing ----------
 const TOPICS = [
+  { id: "commute", re: /commut|drive time|traffic|transit|bus line|train|get to work/i },
   { id: "schools", re: /school|elementary|middle school|high school|kindergarten|education|teacher|district|kids? (go|attend)/i },
   { id: "safety", re: /crime|safe|safety|danger|violent|theft|burglar|police/i },
   { id: "risk", re: /flood|fire|wildfire|climate|risk|hazard|heat|storm|wind|insurance|natural disaster/i },
-  { id: "market", re: /price|market|sell|sold|value|worth|apprecia|days on market|inventory|invest|bidding|over asking|list price/i },
+  { id: "market", re: /price|market|sell|sold|value|worth|days on market|inventory|bidding|over asking|list price/i },
   { id: "amenities", re: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i },
   { id: "people", re: /income|earn|educat|degree|college|rent|renter|own(er|ership)?|homeowner|population|dense|density|employ/i },
   { id: "history", re: /history|historic|founded|famous|notable|fun fact|story|past/i },
 ];
-const PROTECTED_Q = /\b(race|racial|ethnic|ethnicity|white|black|african|asian|hispanic|latino|latina|latinx|jewish|muslim|christian|religio|church|mosque|synagogue|immigrant|national origin|nationality|language|speak english|gender|male|female|men|women|gay|lgbt|old people|elderly|retirees|young people|families with (kids|children)|kid-free|adults only|disab)\b/i;
+const PROTECTED_Q = /\b(race|racial|ethnic|ethnicity|white|black|african|asian|hispanic|latino|latina|latinx|jewish|muslim|religion|church|mosque|synagogue|immigrant|national origin|nationality|language|speak english|gender|male|female|men|women|gay|lgbt|old people|elderly|retirees|young people|families with (kids|children)|kid-free|adults only|disab)\b/i;
+
+const RELIGIOUS_SCHOOL = /(catholic|parochial|christian|religious|faith[- ]based|church|jewish|lutheran|episcopal|islamic)\b.*school|school.*(catholic|parochial|christian|religious|faith[- ]based)/i;
+const COMPARE = /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i;
 
 function route(q) {
-  const ids = TOPICS.filter((t) => t.re.test(q)).map((t) => t.id);
+  const ids = TOPICS.map((t) => ({ id: t.id, at: q.search(t.re) })).filter((t) => t.at >= 0)
+    .sort((a, b) => a.at - b.at).map((t) => t.id);
   if (!ids.length) return ["overview"];
   return ids.slice(0, 3);
 }
@@ -218,7 +225,7 @@ function peopleAnswer(nb) {
       { label: "Owner-occupied", value: pct(c.owner_occupied_percent) },
       { label: "Median rent", value: `${money(c.median_rental_price)}/mo` },
     ],
-    source: `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract. Fair-housing compliant: no race, ethnicity, sex, age or family-status fields.`,
+    source: `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.`,
   };
 }
 
@@ -240,6 +247,63 @@ function overviewAnswer(nb) {
   return { tool: "get_neighborhood", title: "Neighborhood snapshot", text: text + " Ask about schools, safety, flood or fire risk, prices, parks or history for more.", facts: [], source: "Dream Neighborhood Data (Census ACS, FEMA NRI, Redfin, NCES, Overture Maps)." };
 }
 
+function shortName(p) { return p.address; }
+
+// Side-by-side school picture for several listings (first-time buyer use case).
+function districtCompare(rows) {
+  const cols = rows.map(({ p, nb }) => {
+    const list = nb.schools?.nearby || [];
+    const pub = list.filter((s) => !s.is_private);
+    const elem = pub.find((s) => s.school_level === "elementary") || pub[0];
+    const high = pub.find((s) => s.school_level === "high");
+    return {
+      head: p.address,
+      cells: [
+        nb.schools?.district?.name ?? "n/a",
+        elem ? `${elem.name} (${gradeSpan(elem.grade_low, elem.grade_high)}), ${mi(elem.distance_miles)}` : "n/a",
+        elem?.assessment ? `Reading ${pct(elem.assessment.read_pct_prof)} · Math ${pct(elem.assessment.math_pct_prof)} (${elem.assessment.vintage})` : "Not reported",
+        high ? `${high.name}, ${mi(high.distance_miles)}` : "None in the 15 closest",
+        `${pub.length} public/charter · ${list.length - pub.length} private`,
+      ],
+    };
+  });
+  const sameDistrict = new Set(cols.map((c) => c.cells[0])).size === 1;
+  const text = `Here are the schools around ${cols.map((c) => c.head).join(", ")} side by side.` +
+    (sameDistrict ? ` All ${cols.length} are in ${cols[0].cells[0]}, so the difference is which schools are closest.` : " They fall in different school districts.");
+  return {
+    tool: "get_schools", args: `× ${cols.length} listings`, title: "School districts, side by side", text, facts: [],
+    table: { rows: ["District", "Closest public elementary", "Its test results", "Closest public high school", "15 closest schools"], cols },
+    source: "Federal school data (NCES, EDFacts) via Dream Neighborhood Data. Proficiency years shown.",
+  };
+}
+
+// Religious-school question: the data lists private schools but has no
+// affiliation or ranking fields, so say so and show the closest private ones.
+function privateSchoolsCompare(sch, q) {
+  const priv = (sch.nearby || []).filter((s) => s.is_private && grade(s.grade_low) && Number(grade(s.grade_high)) >= 5).slice(0, 3);
+  let faith = (q.match(/catholic|christian|jewish|lutheran|episcopal|islamic|parochial|religious|faith[- ]based/i) || ["religious"])[0].toLowerCase();
+  if (/catholic|christian|jewish|lutheran|episcopal|islamic/.test(faith)) faith = faith[0].toUpperCase() + faith.slice(1);
+  const text = `Dream Neighborhood Data lists private schools, but it doesn't record a school's religious affiliation or rank private schools, so I can't say which ${faith} schools are best. Here are the ${priv.length} closest private schools side by side. Check affiliation and outcomes with each school directly.`;
+  return {
+    tool: "get_schools", args: 'level: "private"', title: "Closest private schools, side by side", text, facts: [],
+    table: priv.length ? {
+      rows: ["Distance", "Grades", "Enrollment", "Students per teacher", "Phone"],
+      cols: priv.map((s) => ({ head: s.name, cells: [mi(s.distance_miles), gradeSpan(s.grade_low, s.grade_high), s.enrollment != null ? String(s.enrollment) : "n/a", s.student_teacher_ratio != null ? String(s.student_teacher_ratio) : "n/a", s.phone || "n/a"] })),
+    } : null,
+    source: `NCES Private School Survey (${priv[0]?.vintage ?? "latest"}) via Dream Neighborhood Data.`,
+  };
+}
+
+function commuteNote(nb) {
+  const a = nb.amenities?.nearest || {};
+  const near = ["grocery", "pharmacy", "hospital"].filter((k) => a[k]).map((k) => `${k === "grocery" ? "grocery store" : k} ${a[k].name} (${mi(a[k].distance_miles)})`);
+  return {
+    tool: null, title: "Commute times",
+    text: `Commute and travel times aren't part of Dream Neighborhood Data, so I can't estimate them for this address.${near.length ? ` For everyday trips, the closest ${near.join(", ")}.` : ""}`,
+    facts: [],
+  };
+}
+
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -258,12 +322,34 @@ export default async (req, context) => {
   if (!p) return json({ error: "unknown_listing" }, 400);
   const address = fullAddress(p);
 
+  const isReligiousSchool = RELIGIOUS_SCHOOL.test(q);
+  const isDistrictCompare = /school|district/i.test(q) && COMPARE.test(q) && !isReligiousSchool;
+
+  if (isDistrictCompare || isReligiousSchool) {
+    try {
+      if (isReligiousSchool) {
+        const sch = await dn("schools/", { address, level: "private", limit: "12", miles: "5" });
+        return json({ address, live: true, answers: [privateSchoolsCompare(sch, q)] });
+      }
+      const lower = q.toLowerCase();
+      let picks = properties.filter((x) => lower.includes(x.address.toLowerCase()) || lower.includes(x.address.split(" ").slice(1, 3).join(" ").toLowerCase()));
+      if (!picks.some((x) => x.slug === p.slug) && picks.length < 2) picks.unshift(p);
+      for (const x of properties) { if (picks.length >= 3) break; if (!picks.includes(x) && !picks.some((y) => y.zip === x.zip)) picks.push(x); }
+      const pos = (x) => { const i = lower.indexOf(x.address.split(" ").slice(1, 3).join(" ").toLowerCase()); return i < 0 ? (x.slug === p.slug ? -1 : 1e6) : i; };
+      picks = picks.sort((a, b) => pos(a) - pos(b)).slice(0, 4);
+      const rows = await Promise.all(picks.map(async (x) => ({ p: x, nb: await dn("neighborhood/", { address: fullAddress(x) }) })));
+      return json({ address, live: true, answers: [districtCompare(rows)] });
+    } catch (e) {
+      return json({ error: "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);
+    }
+  }
+
   if (PROTECTED_Q.test(q)) {
     return json({
       address, compliant: true,
       answers: [{
-        tool: null, title: "Fair housing",
-        text: "Dream Neighborhood Data runs in fair-housing compliant mode, so it doesn't describe who lives in a neighborhood by race, ethnicity, religion, national origin, sex, age or family status. I can tell you about schools, safety, natural hazard risk, the housing market, nearby places, census income and education figures, and local history.",
+        tool: null, title: "What I can help with",
+        text: "Dream Neighborhood Data doesn't describe who lives in a neighborhood by race, ethnicity, religion, national origin, sex, age or family status. I can tell you about schools, safety, natural hazard risk, the housing market, nearby places, census income and education figures, and local history.",
         facts: [],
       }],
     });
@@ -272,6 +358,7 @@ export default async (req, context) => {
   const topics = route(q);
   try {
     const needsNb = topics.some((t) => t !== "history");
+    // Commute alone isn't in the data; pair it with an overview-free note.
     const [nb, hist] = await Promise.all([
       needsNb ? dn("neighborhood/", { address }) : null,
       topics.includes("history") ? dn("city-history/", { address }) : null,
@@ -285,10 +372,11 @@ export default async (req, context) => {
         case "amenities": return amenitiesAnswer(nb, q);
         case "people": return peopleAnswer(nb);
         case "history": return historyAnswer(hist);
+        case "commute": return commuteNote(nb);
         default: return overviewAnswer(nb);
       }
     });
-    return json({ address, compliant: true, live: true, answers });
+    return json({ address, live: true, answers });
   } catch (e) {
     const code = String(e?.message || "error");
     return json({ error: code === "not_configured" ? "not_configured" : "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);

@@ -7,13 +7,11 @@ import { properties, fullAddress } from "../data/properties.js";
 
 const {
   listing = null, // slug to lock the box to one listing
+  // {addr} is swapped for the selected listing's street address.
   prompts = [
-    "How are the schools near here?",
-    "Is it safe to walk around at night?",
-    "What's the flood or wildfire risk?",
-    "Are homes selling over asking?",
-    "Where's the nearest grocery store and park?",
-    "Tell me a little local history",
+    { tag: "First-time buyer", q: "I'm a first-time buyer. Compare the school districts for {addr}, 6947 Oporto Drive and 1117 Ridgeley Drive side by side." },
+    { tag: "Relocating family", q: "We're relocating as a family. What's the flood risk at {addr}, and what are commute times like?" },
+    { tag: "Homebuyer", q: "What are the three best Catholic schools near {addr}? Show them side by side." },
   ],
   variant = "full", // "full" | "inline"
   heading = "Ask about this neighborhood",
@@ -70,10 +68,25 @@ const dark = variant === "inline";
     </div>
   </div>
 
-  <div class="flex flex-wrap gap-2 px-5 pt-4 sm:px-7" data-prompts>
-    {prompts.map((q) => (
-      <button type="button" data-prompt={q} class:list={["rounded-full border px-3 py-1.5 text-xs font-medium transition-colors", dark ? "border-white/15 text-paper/85 hover:border-forest-light hover:text-white" : "border-ink/12 text-ink-soft hover:border-forest hover:text-forest"]}>{q}</button>
-    ))}
+  <div class="px-5 pt-4 sm:px-7" data-prompts>
+    <p class:list={["mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]", dark ? "text-paper/55" : "text-muted"]}>
+      <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+      Try one, or tap the mic and say it
+    </p>
+    <div class="grid gap-2 sm:grid-cols-3">
+      {prompts.map((x) => (
+        <button type="button" data-prompt={x.q} class:list={["group flex flex-col gap-1 rounded-2xl border px-3.5 py-3 text-left transition-colors", dark ? "border-white/15 hover:border-forest-light hover:bg-white/5" : "border-ink/12 bg-white hover:border-forest"]}>
+          <span class:list={["flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.14em]", dark ? "text-forest-light" : "text-forest"]}>
+            {x.tag}
+            <span class:list={["inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal", dark ? "bg-white/10 text-paper/75" : "bg-forest/10 text-forest"]}>
+              <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+              Type or talk
+            </span>
+          </span>
+          <span data-prompt-text class:list={["text-[13px] leading-snug", dark ? "text-paper/90" : "text-ink-soft"]}>{x.q.replace("{addr}", current.address.split(",")[0])}</span>
+        </button>
+      ))}
+    </div>
   </div>
 
   <form data-form class="flex items-center gap-2 px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
@@ -84,10 +97,10 @@ const dark = variant === "inline";
       type="text"
       maxlength="300"
       autocomplete="off"
-      placeholder="e.g. Is there a good elementary school within walking distance?"
+      placeholder="Type or talk"
       class:list={["min-w-0 flex-1 rounded-full border px-5 py-3 text-sm outline-none", dark ? "border-white/15 bg-white/10 text-white placeholder:text-paper/45 focus:border-forest-light" : "border-ink/12 bg-cream text-ink focus:border-forest"]}
     />
-    <button type="button" data-mic hidden aria-label="Ask by voice" title="Ask by voice" class:list={["grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors", dark ? "border-white/20 text-white hover:bg-white/10" : "border-ink/15 text-ink hover:border-forest hover:text-forest"]}>
+    <button type="button" data-mic aria-label="Ask by voice" title="Tap and speak your question" class:list={["grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors", dark ? "border-white/20 text-white hover:bg-white/10" : "border-ink/15 text-ink hover:border-forest hover:text-forest"]}>
       <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
     </button>
     <button type="submit" class="btn btn-primary shrink-0 !px-5 !py-3" aria-label="Ask">
@@ -95,8 +108,12 @@ const dark = variant === "inline";
     </button>
   </form>
 
+  <p data-listening hidden class="-mt-3 px-5 pb-4 text-xs font-semibold text-[#d0675c] sm:px-7" role="status">
+    <span class="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-[#d0675c] align-middle"></span>Listening… speak your question, then pause. Tap the mic again to stop.
+  </p>
+
   <p class:list={["border-t px-5 py-3 text-[11px] leading-relaxed sm:px-7", dark ? "border-white/10 text-paper/50" : "border-ink/8 text-muted"]}>
-    Live answers from Dream Neighborhood Data, fair-housing compliant mode. On this demo site your question is routed to the matching data tools and the response is formatted for you; in an AI assistant connected over MCP, the AI picks the tools itself.
+    Live answers from Dream Neighborhood Data. On this demo site your question is routed to the matching data tools and the response is formatted for you; in an AI assistant connected over MCP, the AI picks the tools itself.
   </p>
 </section>
 
@@ -112,7 +129,8 @@ const dark = variant === "inline";
 
 <script>
   type Fact = { label: string; value: string; sub?: string | null };
-  type Answer = { tool: string | null; args?: string; title: string; text: string; facts: Fact[]; source?: string };
+  type Table = { rows: string[]; cols: { head: string; cells: string[] }[] };
+  type Answer = { tool: string | null; args?: string; title: string; text: string; facts: Fact[]; source?: string; table?: Table | null };
 
   const el = (tag: string, cls = "", text?: string) => {
     const n = document.createElement(tag);
@@ -130,15 +148,26 @@ const dark = variant === "inline";
     const speak = root.querySelector<HTMLInputElement>("[data-speak]")!;
     const select = root.querySelector<HTMLSelectElement>("[data-select]");
     const addrEl = root.querySelector<HTMLElement>("[data-addr]");
+    const status = root.querySelector<HTMLElement>("[data-listening]")!;
     let listing = root.dataset.listing || "";
     let busy = false;
 
     if (!("speechSynthesis" in window)) speak.closest("label")?.classList.add("hidden");
 
+    const promptBtns = root.querySelectorAll<HTMLButtonElement>("[data-prompt]");
+    const fillPrompts = (street: string) => promptBtns.forEach((b) => {
+      const t = (b.dataset.prompt || "").replace("{addr}", street);
+      b.dataset.q = t;
+      const span = b.querySelector("[data-prompt-text]");
+      if (span) span.textContent = t;
+    });
+    fillPrompts(addrEl?.textContent || "");
+
     select?.addEventListener("change", () => {
       listing = select.value;
       const label = select.options[select.selectedIndex].text.split(" · ")[0];
       if (addrEl) addrEl.textContent = label;
+      fillPrompts(label);
       addSystem(`Switched to ${label}.`);
     });
 
@@ -188,6 +217,22 @@ const dark = variant === "inline";
         }
         card.appendChild(grid);
       }
+      if (a.table && a.table.cols.length) {
+        const wrap = el("div", "mt-3 overflow-x-auto");
+        const t = el("table", "w-full min-w-[30rem] border-separate border-spacing-0 text-left text-[12px]");
+        const thead = el("thead"); const hr = el("tr");
+        hr.appendChild(el("th", "p-2"));
+        for (const c of a.table.cols) hr.appendChild(el("th", `p-2 align-bottom font-semibold ${dark ? "text-white" : "text-ink"}`, c.head));
+        thead.appendChild(hr); t.appendChild(thead);
+        const tb = el("tbody");
+        a.table.rows.forEach((r, i) => {
+          const tr = el("tr");
+          tr.appendChild(el("th", `whitespace-nowrap border-t p-2 align-top font-medium ${dark ? "border-white/10 text-paper/55" : "border-ink/8 text-muted"}`, r));
+          for (const c of a.table!.cols) tr.appendChild(el("td", `border-t p-2 align-top ${dark ? "border-white/10" : "border-ink/8"}`, c.cells[i] ?? ""));
+          tb.appendChild(tr);
+        });
+        t.appendChild(tb); wrap.appendChild(t); card.appendChild(wrap);
+      }
       if (a.source) card.appendChild(el("p", `mt-3 text-[11px] leading-snug ${dark ? "text-paper/45" : "text-muted"}`, `Source: ${a.source}`));
       col.appendChild(card);
     }
@@ -234,14 +279,16 @@ const dark = variant === "inline";
       e.preventDefault();
       ask(input.value);
     });
-    root.querySelectorAll<HTMLButtonElement>("[data-prompt]").forEach((b) =>
-      b.addEventListener("click", () => ask(b.dataset.prompt || "")),
-    );
+    promptBtns.forEach((b) => b.addEventListener("click", () => ask(b.dataset.q || "")));
 
     // Voice input via the browser Web Speech API (Chrome, Edge, Safari).
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SR) {
-      mic.hidden = false;
+    if (!SR) {
+      mic.disabled = true;
+      mic.classList.add("opacity-40", "cursor-not-allowed");
+      mic.title = "Voice input isn't supported in this browser. Type your question instead.";
+      mic.setAttribute("aria-label", "Voice input not supported in this browser");
+    } else {
       let rec: any = null;
       mic.addEventListener("click", () => {
         if (rec) { rec.stop(); return; }
@@ -250,7 +297,9 @@ const dark = variant === "inline";
         rec.interimResults = true;
         rec.maxAlternatives = 1;
         mic.classList.add("listening");
-        input.placeholder = "Listening…";
+        mic.setAttribute("aria-pressed", "true");
+        input.placeholder = "Listening… speak now";
+        status.hidden = false;
         let finalText = "";
         rec.onresult = (ev: any) => {
           let t = "";
@@ -263,7 +312,9 @@ const dark = variant === "inline";
         rec.onerror = () => {};
         rec.onend = () => {
           mic.classList.remove("listening");
-          input.placeholder = "e.g. Is there a good elementary school within walking distance?";
+          mic.setAttribute("aria-pressed", "false");
+          status.hidden = true;
+          input.placeholder = "Type or talk";
           rec = null;
           if (finalText || input.value) ask(finalText || input.value);
         };

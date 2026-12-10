@@ -12,40 +12,44 @@ const assistants = [
     name: "ChatGPT",
     accent: "#10a37f",
     mode: "typed",
-    q: "Which public elementary schools are closest to 2436 Lake View Ave in Silver Lake?",
-    tool: "get_schools",
+    who: "First-time buyer",
+    q: "I'm a first-time buyer. Compare the school districts for 2436 Lake View Ave, 6947 Oporto Drive and 1117 Ridgeley Drive side by side.",
+    tool: "get_schools × 3",
     a: [
-      "Allesandro Elementary (K–6), 0.2 mi: 67% reading, 57% math proficient",
-      "Clifford Street Elementary Math & Technology Magnet (K–5), 0.8 mi: 62% reading, 57% math",
-      "Ivanhoe Elementary (K–5), 0.9 mi: 82% reading, 77% math",
+      "All three are in Los Angeles Unified, so the closest schools are the difference",
+      "Lake View: Allesandro Elementary, 0.2 mi, 67% reading · 57% math",
+      "Oporto: Valley View Elementary, 1.0 mi, 77% reading · 72% math",
+      "Ridgeley: Wilshire Crest Elementary, 0.5 mi, 27% reading · 8% math",
     ],
-    foot: "All in Los Angeles Unified. Proficiency from 2018 state assessments.",
-  },
-  {
-    name: "Claude",
-    accent: "#d97757",
-    mode: "typed",
-    q: "Is 90039 a seller's market right now? I'm thinking about an offer.",
-    tool: "get_neighborhood · sections: housing",
-    a: [
-      "Median sale price $1,417,000, up 2.6% year over year",
-      "Median 35 days on market",
-      "62% of homes sold above list, at 105.8% of asking on average",
-    ],
-    foot: "Redfin, 90 days ending May 31, 2026. Expect competition on a well-priced home.",
+    foot: "Proficiency from 2018 state assessments, via federal school data.",
   },
   {
     name: "Grok",
     accent: "#111111",
     mode: "voice",
-    q: "“Hey, what's the flood risk at that Silver Lake house on Lake View?”",
+    who: "Relocating family",
+    q: "“We're relocating as a family. What's the flood risk at 2436 Lake View Ave, and what are commute times like?”",
     tool: "get_climate",
     a: [
       "FEMA rates the tract Relatively Moderate overall (79/100)",
-      "Inland flooding is the main driver: Relatively High",
-      "Wildfire and coastal flood: no rating for this tract",
+      "Inland flooding is the main driver: Relatively High (85)",
+      "Commute times aren't in Dream Neighborhood Data, so it says so instead of guessing",
     ],
     foot: "FEMA National Risk Index, December 2025.",
+  },
+  {
+    name: "Claude",
+    accent: "#d97757",
+    mode: "typed",
+    who: "Homebuyer",
+    q: "What are the three best Catholic schools near 2436 Lake View Ave? Show them side by side.",
+    tool: "get_schools · level: private",
+    a: [
+      "St Teresa of Avila School: 0.6 mi, K–8, 74 students, 14.8 per teacher",
+      "Ribet Academy: 1.1 mi, K–12, 48 students, 5.3 per teacher",
+      "Kids World School & Cornerstone Academy: 1.1 mi, TK–12, 10 students",
+    ],
+    foot: "The data lists private schools but not religious affiliation or rankings, so the answer shows the closest private schools and says to confirm affiliation with each school.",
   },
 ];
 
@@ -96,7 +100,7 @@ const restCall = `curl -G https://data.dreamneighborhood.com/api/v1/schools/ \\
         </p>
         <div class="mt-6 flex flex-wrap gap-3 text-sm">
           <span class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-ink-soft shadow-soft"><Icon name="layers" class="h-4 w-4 text-forest" /> MCP server + REST API</span>
-          <span class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-ink-soft shadow-soft"><Icon name="shield" class="h-4 w-4 text-forest" /> Fair-housing compliant by default</span>
+          <span class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-ink-soft shadow-soft"><Icon name="shield" class="h-4 w-4 text-forest" /> Text or voice</span>
           <span class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-ink-soft shadow-soft"><Icon name="check" class="h-4 w-4 text-forest" /> Official MCP Registry listing</span>
         </div>
         <a href="#try" class="btn btn-primary mt-8">Try it live <Icon name="arrow" class="h-4 w-4" /></a>
@@ -124,7 +128,7 @@ const restCall = `curl -G https://data.dreamneighborhood.com/api/v1/schools/ \\
             <span class="flex items-center gap-2 text-sm font-semibold text-ink">
               <span class="h-2.5 w-2.5 rounded-full" style={`background:${x.accent}`}></span>{x.name}
             </span>
-            <span class="text-[11px] text-muted">{x.mode === "voice" ? "voice" : "chat"}</span>
+            <span class="text-[11px] text-muted">{x.who} · {x.mode === "voice" ? "voice" : "typed"}</span>
           </div>
           <div class="flex flex-1 flex-col gap-3 bg-cream/50 p-5">
             <p class="ml-auto max-w-[90%] rounded-2xl rounded-tr-sm bg-ink px-4 py-3 text-sm text-white">
