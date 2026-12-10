@@ -1,0 +1,67 @@
+---
+// Unlisted test page: a stand-in for a third-party brokerage listing page.
+// Deliberately NOT using this site's layout, header or styles. The only thing
+// here that belongs to Dream Neighborhood is the pasted <script> tag below.
+const origin =
+  process.env.CONTEXT && process.env.CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL
+    ? process.env.DEPLOY_PRIME_URL
+    : "https://dreamneighborhoodrealty.com";
+const embedSrc = `${origin}/embed/ask.js`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>233 Peachtree Street NE, Atlanta, GA 30303 | Condo for Sale | Harbor &amp; Pine Realty</title>
+    <style>
+      :root { --navy:#0f2742; --red:#c8102e; --sand:#f4f1ea; }
+      * { box-sizing: border-box; }
+      body { margin:0; font: 17px/1.6 Georgia, "Times New Roman", serif; color:#222; background:#fff; }
+      a { color: var(--red); }
+      .top { background: var(--navy); color:#fff; padding: 14px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+      .top strong { font: 700 22px/1 "Trebuchet MS", Arial, sans-serif; letter-spacing:.04em; }
+      .top nav a { color:#fff; text-decoration:none; margin-left:18px; font: 14px Arial, sans-serif; text-transform:uppercase; letter-spacing:.08em; }
+      .hero { background: linear-gradient(135deg,#1b3a5f,#0f2742 60%); color:#fff; padding: 56px 24px; }
+      .wrap { max-width: 960px; margin: 0 auto; }
+      .hero h1 { font: 700 clamp(26px,5vw,44px)/1.15 "Trebuchet MS", Arial, sans-serif; margin:0 0 8px; }
+      .hero .price { font: 700 28px "Trebuchet MS", Arial, sans-serif; color:#ffd9de; }
+      .badge { display:inline-block; background: var(--red); color:#fff; font: 700 12px Arial, sans-serif; letter-spacing:.1em; text-transform:uppercase; padding:5px 10px; margin-bottom:14px; }
+      .stats { display:flex; flex-wrap:wrap; gap:12px 28px; margin: 22px 0 0; font: 16px Arial, sans-serif; }
+      main { padding: 36px 24px 56px; }
+      main h2 { font: 700 22px "Trebuchet MS", Arial, sans-serif; color: var(--navy); border-bottom: 3px solid var(--red); display:inline-block; padding-bottom:4px; }
+      .agent { background: var(--sand); padding: 18px 22px; margin: 28px 0; border-left: 5px solid var(--navy); font-family: Arial, sans-serif; font-size: 15px; }
+      footer { background:#0a1a2e; color:#b9c4d2; padding: 28px 24px; font: 13px/1.6 Arial, sans-serif; }
+      /* Hostile-ish global rules, to prove the embed is isolated from host CSS */
+      button, input { font-family: "Comic Sans MS", cursive !important; border-radius: 0 !important; }
+      div, p, span, h2, table, th, td { color: #7a1f1f; letter-spacing: .05em; text-transform: uppercase; }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <strong>HARBOR &amp; PINE REALTY</strong>
+      <nav><a href="#">Buy</a><a href="#">Sell</a><a href="#">Agents</a><a href="#">Contact</a></nav>
+    </header>
+    <section class="hero">
+      <div class="wrap">
+        <span class="badge">For Sale</span>
+        <h1>233 Peachtree Street NE, Atlanta, GA 30303</h1>
+        <div class="price">$389,000</div>
+        <div class="stats"><span>2 beds</span><span>2 baths</span><span>1,240 sq ft</span><span>Built 1988</span></div>
+      </div>
+    </section>
+    <main>
+      <div class="wrap">
+        <h2>About this home</h2>
+        <p>Welcome to 233 Peachtree Street NE, Atlanta, GA 30303. A bright downtown condo with floor-to-ceiling windows, an open kitchen, and city views from the living room. Walk to restaurants, transit, and everything Midtown and Downtown have to offer.</p>
+        <div class="agent"><strong>Listing agent:</strong> Dana Whitfield, Harbor &amp; Pine Realty &middot; (404) 555-0142</div>
+        <h2>Neighborhood</h2>
+        <!-- Brokerage developer pastes the one line below wherever the box should appear. -->
+        <script is:inline src={embedSrc} async></script>
+        <p style="margin-top:28px">Open house Saturday 1&ndash;4 PM. Financing available. Equal Housing Opportunity.</p>
+      </div>
+    </main>
+    <footer><div class="wrap">&copy; 2026 Harbor &amp; Pine Realty. Demo page, not a real listing.</div></footer>
+  </body>
+</html>

@@ -19,3 +19,17 @@
   for = "/_astro/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Embeddable Ask script: public, short cache so updates ship quickly.
+[[headers]]
+  for = "/embed/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"
+    Access-Control-Allow-Origin = "*"
+    X-Content-Type-Options = "nosniff"
+
+# Unlisted third-party-style test pages: never indexed.
+[[headers]]
+  for = "/embed-test/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"

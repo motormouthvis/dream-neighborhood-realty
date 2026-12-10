@@ -26,3 +26,4 @@ Thumbs.db
 
 # netlify
 .netlify/
+public/embed/ask.js
