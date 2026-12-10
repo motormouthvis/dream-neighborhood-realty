@@ -275,7 +275,7 @@ const yoyAny = (v) => { if (v == null) return "n/a"; const n = Math.abs(v) <= 1.
 const num1 = (v) => (v == null ? "n/a" : Number(v).toFixed(1));
 const int0 = (v) => (v == null ? "n/a" : Math.round(v).toLocaleString("en-US"));
 const FEATURE_ROWS = [
-  ["Median sale price", (f) => (f?.median_sale_price == null ? "n/a" : money(f.median_sale_price))],
+  ["Median sale price (ZIP)", (f) => (f?.median_sale_price == null ? "n/a" : money(f.median_sale_price))],
   ["Median home value (census)", (f) => (f?.median_home_value == null ? "n/a" : money(f.median_home_value))],
   ["Sale price, year over year", (f) => yoyAny(f?.price_yoy)],
   ["Median days on market", (f) => int0(f?.median_dom)],
@@ -285,6 +285,7 @@ const FEATURE_ROWS = [
   ["Grocery stores within 1 mi", (f) => int0(f?.grocery_1mi)],
   ["Parks within 1 mi", (f) => int0(f?.parks_1mi)],
 ];
+const listJoin = (a) => (a.length < 3 ? a.join(" and ") : `${a.slice(0, -1).join("; ")}; and ${a[a.length - 1]}`);
 const SIMILAR_NOTE = "Dream Neighborhood ranks census tracts by how close their percentiles are on prices, the market, schools, amenities, hazard risk and crime. It's a likeness measure, not a quality score.";
 
 async function similarData(address) {
@@ -299,11 +300,11 @@ function similarAnswer(sim, addrStreet) {
   const facts = places.map((p) => {
     const d = milesBetween(a, p.location);
     const f = p.features || {};
-    const bits = [f.median_sale_price != null ? `${money(f.median_sale_price)} median sale` : f.median_home_value != null ? `${money(f.median_home_value)} median value` : null,
+    const bits = [f.median_sale_price != null ? `${money(f.median_sale_price)} median sale (ZIP)` : f.median_home_value != null ? `${money(f.median_home_value)} median value` : null,
       f.violent_crime_per_1k != null ? `${num1(f.violent_crime_per_1k)} violent crimes per 1k` : null].filter(Boolean);
     return { label: tractLabel(p.location), value: d != null ? `${mi(d)} away` : "Nearby", sub: bits.join(" · ") || null };
   });
-  const text = `The ${places.length} neighborhoods most like the one around ${addrStreet}${metro ? ` in the ${String(metro).split(/[;,]/)[0]} area` : ""} are ${facts.map((f) => `${f.label}${f.value !== "Nearby" ? ` (${f.value})` : ""}`).join(", ")}. ${SIMILAR_NOTE}`;
+  const text = `The ${places.length} neighborhoods most like the one around ${addrStreet}${metro ? ` in the ${String(metro).split(/[;,]/)[0]} area` : ""} are ${listJoin(facts.map((f) => `${f.label}${f.value !== "Nearby" ? ` (${f.value})` : ""}`))}. ${SIMILAR_NOTE}`;
   return { tool: "similar_neighborhoods", title: "Similar neighborhoods", text, facts, source: "Dream Neighborhood Data tract features (Census ACS, Redfin, NCES, Overture Maps, FEMA NRI, crime estimates)." };
 }
 

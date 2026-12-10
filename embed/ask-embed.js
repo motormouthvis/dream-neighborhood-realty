@@ -240,7 +240,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       commute: [`Commute from ${s}`, `What are commute times like from ${full}?`],
       history: [`History of the area around ${s}`, `What's the history of the area around ${full}?`],
       similar: [`Neighborhoods like ${s}`, `What neighborhoods are similar to the one around ${full}?`],
-      compare: [`Compare ${s} with similar areas`, `Compare the neighborhood around ${full} side by side with similar neighborhoods nearby.`],
+      compare: [`Compare ${s} with similar areas`, `Compare the neighborhood around ${full} side by side with similar neighborhoods.`],
     }[id];
   }
   function renderChips() {
