@@ -24,7 +24,7 @@ const dark = variant === "inline";
 ---
 <section
   class:list={[
-    "ask-nb overflow-hidden rounded-[1.75rem]",
+    "ask-nb min-w-0 overflow-hidden rounded-[1.75rem]",
     dark ? "bg-ink text-paper" : "border border-ink/8 bg-white shadow-card",
   ]}
   data-ask
@@ -73,7 +73,7 @@ const dark = variant === "inline";
       <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
       Try one, or tap the mic and say it
     </p>
-    <div class="grid gap-2 sm:grid-cols-3">
+    <div class:list={["grid gap-2", dark ? "sm:grid-cols-3" : ""]}>
       {prompts.map((x) => (
         <button type="button" data-prompt={x.q} class:list={["group flex flex-col gap-1 rounded-2xl border px-3.5 py-3 text-left transition-colors", dark ? "border-white/15 hover:border-forest-light hover:bg-white/5" : "border-ink/12 bg-white hover:border-forest"]}>
           <span class:list={["flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.14em]", dark ? "text-forest-light" : "text-forest"]}>
