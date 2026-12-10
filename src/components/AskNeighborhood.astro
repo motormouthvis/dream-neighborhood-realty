@@ -14,6 +14,7 @@ const {
     { tag: "Homebuyer", q: "What are the three best Catholic schools near {addr}? Show them side by side." },
   ],
   variant = "full", // "full" | "inline"
+  placeholder = "Ask about this home or neighborhood…",
   heading = "Ask about this neighborhood",
 } = Astro.props;
 
@@ -71,15 +72,15 @@ const dark = variant === "inline";
   <div class="px-5 pt-4 sm:px-7" data-prompts>
     <p class:list={["mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]", dark ? "text-paper/55" : "text-muted"]}>
       <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-      Try one, or tap the mic and say it
+      Try one, or tap Talk and say it
     </p>
     <div class:list={["grid gap-2", dark ? "sm:grid-cols-3" : ""]}>
       {prompts.map((x) => (
         <button type="button" data-prompt={x.q} class:list={["group flex flex-col gap-1 rounded-2xl border px-3.5 py-3 text-left transition-colors", dark ? "border-white/15 hover:border-forest-light hover:bg-white/5" : "border-ink/12 bg-white hover:border-forest"]}>
           <span class:list={["flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.14em]", dark ? "text-forest-light" : "text-forest"]}>
             {x.tag}
-            <span class:list={["inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal", dark ? "bg-white/10 text-paper/75" : "bg-forest/10 text-forest"]}>
-              <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+            <span class:list={["inline-flex items-center gap-1.5 text-[10px] font-semibold normal-case tracking-normal", dark ? "text-paper/60" : "text-muted"]}>
+              <span class:list={["grid h-5 w-5 place-items-center rounded-full text-white", dark ? "bg-gold" : "bg-ink"]}><svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></span>
               Type or talk
             </span>
           </span>
@@ -89,28 +90,47 @@ const dark = variant === "inline";
     </div>
   </div>
 
-  <form data-form class="flex items-center gap-2 px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
-    <label for={`${id}-q`} class="sr-only">Your question</label>
-    <input
-      id={`${id}-q`}
-      data-input
-      type="text"
-      maxlength="300"
-      autocomplete="off"
-      placeholder="Type or talk"
-      class:list={["min-w-0 flex-1 rounded-full border px-5 py-3 text-sm outline-none", dark ? "border-white/15 bg-white/10 text-white placeholder:text-paper/45 focus:border-forest-light" : "border-ink/12 bg-cream text-ink focus:border-forest"]}
-    />
-    <button type="button" data-mic aria-label="Ask by voice" title="Tap and speak your question" class:list={["grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors", dark ? "border-white/20 text-white hover:bg-white/10" : "border-ink/15 text-ink hover:border-forest hover:text-forest"]}>
-      <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
-    </button>
-    <button type="submit" class="btn btn-primary shrink-0 !px-5 !py-3" aria-label="Ask">
-      <span class="hidden sm:inline">Ask</span><Icon name="arrow" class="h-4 w-4" />
-    </button>
-  </form>
+  <div class="px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
+    <div class="flex items-center gap-3 sm:gap-4">
+      <form data-form class:list={["ask-field flex min-w-0 flex-1 items-center gap-1 rounded-full border py-1.5 pl-5 pr-1.5 transition-colors", dark ? "border-white/15 bg-white/10 focus-within:border-forest-light" : "border-ink/12 bg-cream focus-within:border-forest"]}>
+        <label for={`${id}-q`} class="sr-only">Your question</label>
+        <input
+          id={`${id}-q`}
+          data-input
+          type="text"
+          maxlength="300"
+          autocomplete="off"
+          placeholder={placeholder}
+          class:list={["min-w-0 flex-1 bg-transparent py-2 text-sm outline-none", dark ? "text-white placeholder:text-paper/45" : "text-ink placeholder:text-muted"]}
+        />
+        <button type="submit" aria-label="Send question" title="Send" class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest text-white transition-colors hover:bg-forest-dark">
+          <Icon name="arrow" class="h-4 w-4" />
+        </button>
+      </form>
 
-  <p data-listening hidden class="-mt-3 px-5 pb-4 text-xs font-semibold text-[#d0675c] sm:px-7" role="status">
-    <span class="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-[#d0675c] align-middle"></span>Listening… speak your question, then pause. Tap the mic again to stop.
-  </p>
+      <div class="flex shrink-0 flex-col items-center gap-1">
+        <button
+          type="button"
+          data-mic
+          aria-label="Talk: ask your question out loud"
+          aria-pressed="false"
+          title="Talk: tap and ask out loud"
+          class:list={["voice-btn relative grid h-14 w-14 place-items-center rounded-full text-white shadow-soft transition-transform hover:scale-105", dark ? "bg-gold" : "bg-ink"]}
+        >
+          <span class="voice-ring pointer-events-none absolute inset-0 rounded-full" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" class="relative h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+        </button>
+        <span data-mic-label class:list={["text-[11px] font-semibold tracking-wide", dark ? "text-paper/80" : "text-ink-soft"]}>Talk</span>
+      </div>
+    </div>
+
+    <p data-hint class:list={["mt-2 flex items-center gap-1.5 pl-5 text-[11px]", dark ? "text-paper/45" : "text-muted"]} aria-live="polite">
+      <span data-hint-idle>Type or talk. Tap <strong class="font-semibold">Talk</strong> to ask out loud, and the answer appears right here.</span>
+      <span data-listening hidden class="flex items-center gap-1.5 font-semibold text-[#d0675c]" role="status">
+        <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-[#d0675c]"></span>Listening… ask your question, then pause. Tap again to stop.
+      </span>
+    </p>
+  </div>
 
   <p class:list={["border-t px-5 py-3 text-[11px] leading-relaxed sm:px-7", dark ? "border-white/10 text-paper/50" : "border-ink/8 text-muted"]}>
     Live answers from Dream Neighborhood Data. On this demo site your question is routed to the matching data tools and the response is formatted for you; in an AI assistant connected over MCP, the AI picks the tools itself.
@@ -124,7 +144,11 @@ const dark = variant === "inline";
   .ask-nb .dot:nth-child(2) { animation-delay: 0.15s; }
   .ask-nb .dot:nth-child(3) { animation-delay: 0.3s; }
   @keyframes askdot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
-  .ask-nb [data-mic].listening { background: #b4463b; border-color: #b4463b; color: #fff; }
+  .ask-nb .voice-btn.listening { background: #c0574b; transform: scale(1.04); }
+  .ask-nb .voice-btn.listening .voice-ring { animation: voicering 1.4s ease-out infinite; box-shadow: 0 0 0 0 rgba(208, 103, 92, 0.55); }
+  .ask-nb .voice-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .ask-nb .voice-btn:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+  @keyframes voicering { 0% { box-shadow: 0 0 0 0 rgba(208, 103, 92, 0.55); } 100% { box-shadow: 0 0 0 16px rgba(208, 103, 92, 0); } }
 </style>
 
 <script>
@@ -149,6 +173,11 @@ const dark = variant === "inline";
     const select = root.querySelector<HTMLSelectElement>("[data-select]");
     const addrEl = root.querySelector<HTMLElement>("[data-addr]");
     const status = root.querySelector<HTMLElement>("[data-listening]")!;
+    const hintIdle = root.querySelector<HTMLElement>("[data-hint-idle]")!;
+    const micLabel = root.querySelector<HTMLElement>("[data-mic-label]")!;
+    // Shorter placeholder on narrow phones so it isn't cut off.
+    if (window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
+    const idlePlaceholder = input.placeholder;
     let listing = root.dataset.listing || "";
     let busy = false;
 
@@ -286,8 +315,10 @@ const dark = variant === "inline";
     if (!SR) {
       mic.disabled = true;
       mic.classList.add("opacity-40", "cursor-not-allowed");
-      mic.title = "Voice input isn't supported in this browser. Type your question instead.";
-      mic.setAttribute("aria-label", "Voice input not supported in this browser");
+      mic.title = "Voice isn't supported in this browser. Type your question instead.";
+      mic.setAttribute("aria-label", "Voice isn't supported in this browser");
+      micLabel.classList.add("opacity-50");
+      hintIdle.textContent = "Type your question. Voice works in browsers with speech support, such as Chrome, Edge and Safari.";
     } else {
       let rec: any = null;
       mic.addEventListener("click", () => {
@@ -298,7 +329,9 @@ const dark = variant === "inline";
         rec.maxAlternatives = 1;
         mic.classList.add("listening");
         mic.setAttribute("aria-pressed", "true");
-        input.placeholder = "Listening… speak now";
+        input.placeholder = "Listening…";
+        micLabel.textContent = "Listening…";
+        hintIdle.hidden = true;
         status.hidden = false;
         let finalText = "";
         rec.onresult = (ev: any) => {
@@ -314,7 +347,9 @@ const dark = variant === "inline";
           mic.classList.remove("listening");
           mic.setAttribute("aria-pressed", "false");
           status.hidden = true;
-          input.placeholder = "Type or talk";
+          hintIdle.hidden = false;
+          micLabel.textContent = "Talk";
+          input.placeholder = idlePlaceholder;
           rec = null;
           if (finalText || input.value) ask(finalText || input.value);
         };
