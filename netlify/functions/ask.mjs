@@ -304,12 +304,38 @@ function commuteNote(nb) {
   };
 }
 
+// ---------- embed guardrails (prototype) ----------
+// Addresses the embed may ask about: our demo listings plus the unlisted test
+// page's address. Anything else is refused before any data call is made.
+const EMBED_TEST_TARGETS = [
+  { slug: "embed-test", address: "233 Peachtree Street NE", city: "Atlanta", state: "GA", zip: "30303", neighborhood: "Downtown Atlanta" },
+];
+const ABBR = { street: "st", avenue: "ave", drive: "dr", road: "rd", boulevard: "blvd", lane: "ln", court: "ct", place: "pl", north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw" };
+const norm = (t) => String(t || "").toLowerCase().replace(/[.,#]/g, " ").split(/\s+/).filter(Boolean).map((w) => ABBR[w] || w).join(" ");
+function matchAllowedAddress(raw) {
+  const cand = norm(String(raw || "").slice(0, 200));
+  if (!cand) return null;
+  const zip = (cand.match(/\b(\d{5})\b/) || [])[1];
+  return [...properties, ...EMBED_TEST_TARGETS].find((t) => {
+    if (zip && zip !== t.zip) return false;
+    const street = norm(t.address);
+    return cand === street || cand.startsWith(street + " ");
+  }) || null;
+}
+
+// Origins allowed to call this endpoint from a browser. Requests with no
+// Origin header (same-origin GETs, curl) are still limited by the address
+// allowlist above.
+const ALLOWED_ORIGINS = new Set(["https://dreamneighborhoodrealty.com", "https://www.dreamneighborhoodrealty.com"]);
+const PREVIEW_ORIGIN = /^https:\/\/(deploy-preview-\d+|[a-z0-9-]+)--dream-neighborhood-realty\.netlify\.app$/;
+const originAllowed = (o) => ALLOWED_ORIGINS.has(o) || PREVIEW_ORIGIN.test(o);
+
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
-export default async (req, context) => {
+async function handle(req, context) {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
   if (limited(ip)) return json({ error: "rate_limited", message: "Too many questions at once. Give it a few seconds." }, 429);
@@ -317,9 +343,16 @@ export default async (req, context) => {
   let body;
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const q = String(body?.question || "").trim().slice(0, MAX_Q);
-  const p = properties.find((x) => x.slug === body?.listing);
   if (!q) return json({ error: "bad_request", message: "Ask a question first." }, 400);
-  if (!p) return json({ error: "unknown_listing" }, 400);
+  // Either one of our listing slugs, or an address detected by the embed. An
+  // embed address is only honoured if it matches the allowlist, and what goes
+  // to the data API is always OUR canonical address string, never the raw input.
+  const p = body?.listing ? properties.find((x) => x.slug === body.listing) : matchAllowedAddress(body?.address);
+  if (!p) {
+    return body?.listing
+      ? json({ error: "unknown_listing" }, 400)
+      : json({ error: "address_not_allowed", message: "This prototype only answers for approved demo addresses so far." }, 403);
+  }
   const address = fullAddress(p);
 
   const isReligiousSchool = RELIGIOUS_SCHOOL.test(q);
@@ -381,6 +414,20 @@ export default async (req, context) => {
     const code = String(e?.message || "error");
     return json({ error: code === "not_configured" ? "not_configured" : "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);
   }
+};
+
+export default async (req, context) => {
+  const origin = req.headers.get("origin");
+  const cors = origin && originAllowed(origin)
+    ? { "access-control-allow-origin": origin, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "600", vary: "Origin" }
+    : { vary: "Origin" };
+  if (origin && !originAllowed(origin)) {
+    return new Response(JSON.stringify({ error: "origin_not_allowed", message: "This prototype only runs on approved sites so far." }), { status: 403, headers: { "content-type": "application/json; charset=utf-8", ...cors } });
+  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const res = await handle(req, context);
+  for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+  return res;
 };
 
 export const config = { path: "/api/ask" };

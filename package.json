@@ -2,13 +2,14 @@
   "name": "dream-neighborhood-realty",
   "type": "module",
   "version": "1.0.0",
-  "description": "DN Realty — a demo realtor website showcasing the Dream Neighborhood popup & embedded explorer technology.",
+  "description": "DN Realty \u2014 a demo realtor website showcasing the Dream Neighborhood popup & embedded explorer technology.",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/build-embed.mjs && astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "build:embed": "node scripts/build-embed.mjs"
   },
   "dependencies": {
     "astro": "^5.6.1"
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@astrojs/sitemap": "^3.7.3",
     "@tailwindcss/vite": "^4.0.17",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.0.17"
   }
 }
