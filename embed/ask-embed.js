@@ -188,7 +188,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
         <input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />
         <button class="send" type="submit" aria-label="Send question" title="Send" data-send>${ICON_SEND}</button>
       </form>
-      <p class="hint">Ask anything about this home or neighborhood. The answer appears right below.</p>
+      <p class="hint">Ask anything about this home or neighborhood.</p>
       <div class="chips" data-chips hidden></div>
       <p class="status" data-status hidden></p>
       <div class="panel" data-panel hidden>
