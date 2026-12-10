@@ -146,6 +146,9 @@ export const properties = [
   },
   {
     slug: "2436-lake-view-ave",
+    // Showcase listing: the neighborhood widget is replaced by the
+    // conversational "Ask Dream Neighborhood" experience (MCP / API).
+    askDreamNeighborhood: true,
     address: "2436 Lake View Ave",
     city: "Los Angeles",
     state: "CA",

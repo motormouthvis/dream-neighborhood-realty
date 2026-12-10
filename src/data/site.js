@@ -21,6 +21,7 @@ export const nav = [
   { label: "Listings", href: "/listings/" },
   { label: "Neighborhoods", href: "/neighborhoods/", matchSection: "neighborhoods" },
   { label: "Neighborhood Explorer", href: "/neighborhood-explorer/" },
+  { label: "Ask Dream Neighborhood", href: "/ask-dream-neighborhood/" },
 ];
 
 /** Shown in the footer Pages column after main nav links. */
@@ -85,7 +86,7 @@ export const articles = [
     category: "Market Insights",
     date: "Jan 29, 2026",
     excerpt:
-      "Buyers decide with their gut and their research. Here's how surfacing hyperlocal data keeps them on your site instead of Zillow.",
+      "Buyers decide with their gut and their homework. Here's how surfacing hyperlocal data keeps them on your site instead of Zillow.",
     image:
       "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1100&q=80",
   },
