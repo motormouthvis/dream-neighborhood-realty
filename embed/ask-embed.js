@@ -159,6 +159,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]");
   const mic = $("[data-mic]"), micLabel = $("[data-mic-label]"), hintIdle = $("[data-hint-idle]"), listenEl = $("[data-listening]");
   const speak = $("[data-speak]"), chips = $("[data-chips]"), statusEl = $("[data-status]"), log = $("[data-log]");
+  if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
   const idlePlaceholder = input.placeholder;
 
   let address = "";
