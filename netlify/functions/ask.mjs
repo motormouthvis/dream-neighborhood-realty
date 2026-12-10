@@ -101,15 +101,23 @@ const TOPICS = [
   { id: "amenities", re: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i },
   { id: "people", re: /income|earn|educat|degree|college|rent|renter|own(er|ership)?|homeowner|population|dense|density|employ/i },
   { id: "history", re: /history|historic|founded|famous|notable|fun fact|story|past/i },
+  { id: "similar", re: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable (neighbou?rhood|area)s?/i },
+  { id: "compare", re: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i },
 ];
+// "Who lives here" questions. The data has no demographic breakdowns (and a
+// compliant key never returns them), so answer that plainly instead of falling
+// back to the generic snapshot.
+const DEMOGRAPHIC_Q = /demograph|who lives|what kind of people|what type of people|the people (here|there|like)|diversity|diverse|ethnic|racial make|makeup of|neighbou?rs like/i;
 const PROTECTED_Q = /\b(race|racial|ethnic|ethnicity|white|black|african|asian|hispanic|latino|latina|latinx|jewish|muslim|religion|church|mosque|synagogue|immigrant|national origin|nationality|language|speak english|gender|male|female|men|women|gay|lgbt|old people|elderly|retirees|young people|families with (kids|children)|kid-free|adults only|disab)\b/i;
 
 const RELIGIOUS_SCHOOL = /(catholic|parochial|christian|religious|faith[- ]based|church|jewish|lutheran|episcopal|islamic)\b.*school|school.*(catholic|parochial|christian|religious|faith[- ]based)/i;
 const COMPARE = /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i;
 
 function route(q) {
-  const ids = TOPICS.map((t) => ({ id: t.id, at: q.search(t.re) })).filter((t) => t.at >= 0)
+  let ids = TOPICS.map((t) => ({ id: t.id, at: q.search(t.re) })).filter((t) => t.at >= 0)
     .sort((a, b) => a.at - b.at).map((t) => t.id);
+  // "Compare with similar neighborhoods" is one side-by-side answer, not two.
+  if (ids.includes("compare") && ids.includes("similar")) ids = ids.filter((t) => t !== "similar");
   if (!ids.length) return ["overview"];
   return ids.slice(0, 3);
 }
@@ -249,6 +257,75 @@ function overviewAnswer(nb) {
 
 function shortName(p) { return p.address; }
 
+// ---------- similar / compare neighborhoods (precomputed tract features) ----------
+const tractLabel = (loc) => {
+  const n = String(loc?.tract?.name || loc?.tract?.geoid || "Census tract");
+  const t = /^\d/.test(n) ? `Census Tract ${n}` : n.split(/[;,]/)[0];
+  const c = loc?.county?.name ? String(loc.county.name).split(/[;,]/)[0].replace(/ County$/i, "") + " County" : "";
+  return c ? `${t}, ${c}` : t;
+};
+const milesBetween = (a, b) => {
+  if (a?.lat == null || b?.lat == null) return null;
+  const r = (d) => (d * Math.PI) / 180, R = 3958.8;
+  const x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+};
+const pctAny = (v) => (v == null ? "n/a" : `${(Math.abs(v) <= 1.5 ? v * 100 : v).toFixed(0)}%`);
+const yoyAny = (v) => { if (v == null) return "n/a"; const n = Math.abs(v) <= 1.5 ? v * 100 : v; return `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`; };
+const num1 = (v) => (v == null ? "n/a" : Number(v).toFixed(1));
+const int0 = (v) => (v == null ? "n/a" : Math.round(v).toLocaleString("en-US"));
+const FEATURE_ROWS = [
+  ["Median sale price", (f) => (f?.median_sale_price == null ? "n/a" : money(f.median_sale_price))],
+  ["Median home value (census)", (f) => (f?.median_home_value == null ? "n/a" : money(f.median_home_value))],
+  ["Sale price, year over year", (f) => yoyAny(f?.price_yoy)],
+  ["Median days on market", (f) => int0(f?.median_dom)],
+  ["Public school reading proficiency", (f) => pctAny(f?.public_read_pct)],
+  ["Violent crimes per 1,000 (est.)", (f) => num1(f?.violent_crime_per_1k)],
+  ["FEMA risk score (0–100)", (f) => int0(f?.nri_risk_score)],
+  ["Grocery stores within 1 mi", (f) => int0(f?.grocery_1mi)],
+  ["Parks within 1 mi", (f) => int0(f?.parks_1mi)],
+];
+const SIMILAR_NOTE = "Dream Neighborhood ranks census tracts by how close their percentiles are on prices, the market, schools, amenities, hazard risk and crime. It's a likeness measure, not a quality score.";
+
+async function similarData(address) {
+  return dn("neighborhoods/similar/", { address, limit: "5", max_miles: "25" });
+}
+
+function similarAnswer(sim, addrStreet) {
+  const places = (sim?.places || []).slice(0, 3);
+  if (!places.length) return { tool: "similar_neighborhoods", title: "Similar neighborhoods", text: "Dream Neighborhood Data didn't find close matches for this neighborhood nearby.", facts: [] };
+  const a = sim.anchor?.location;
+  const metro = sim.anchor?.location?.cbsa?.name;
+  const facts = places.map((p) => {
+    const d = milesBetween(a, p.location);
+    const f = p.features || {};
+    const bits = [f.median_sale_price != null ? `${money(f.median_sale_price)} median sale` : f.median_home_value != null ? `${money(f.median_home_value)} median value` : null,
+      f.violent_crime_per_1k != null ? `${num1(f.violent_crime_per_1k)} violent crimes per 1k` : null].filter(Boolean);
+    return { label: tractLabel(p.location), value: d != null ? `${mi(d)} away` : "Nearby", sub: bits.join(" · ") || null };
+  });
+  const text = `The ${places.length} neighborhoods most like the one around ${addrStreet}${metro ? ` in the ${String(metro).split(/[;,]/)[0]} area` : ""} are ${facts.map((f) => `${f.label}${f.value !== "Nearby" ? ` (${f.value})` : ""}`).join(", ")}. ${SIMILAR_NOTE}`;
+  return { tool: "similar_neighborhoods", title: "Similar neighborhoods", text, facts, source: "Dream Neighborhood Data tract features (Census ACS, Redfin, NCES, Overture Maps, FEMA NRI, crime estimates)." };
+}
+
+function compareAnswer(sim, addrStreet) {
+  const places = (sim?.places || []).slice(0, 2);
+  const anchorF = sim?.anchor?.features;
+  if (!anchorF || !places.length) return { tool: "compare_neighborhoods", title: "Neighborhoods, side by side", text: "Dream Neighborhood Data doesn't have enough neighborhood features near this address to compare side by side.", facts: [] };
+  const a = sim.anchor.location;
+  const cols = [{ head: `This home (${addrStreet})`, f: anchorF }, ...places.map((p) => {
+    const d = milesBetween(a, p.location);
+    return { head: `${tractLabel(p.location)}${d != null ? `, ${mi(d)} away` : ""}`, f: p.features };
+  })];
+  const rows = FEATURE_ROWS.filter(([, fn]) => cols.some((c) => fn(c.f) !== "n/a"));
+  return {
+    tool: "compare_neighborhoods", title: "Neighborhoods, side by side",
+    text: `Here's the neighborhood around ${addrStreet} next to the ${places.length} most similar nearby neighborhoods. ${SIMILAR_NOTE}`,
+    facts: [],
+    table: { rows: rows.map(([l]) => l), cols: cols.map((c) => ({ head: c.head, cells: rows.map(([, fn]) => fn(c.f)) })) },
+    source: "Dream Neighborhood Data tract features (Census ACS, Redfin, NCES, Overture Maps, FEMA NRI, crime estimates). Census tract level.",
+  };
+}
+
 // Side-by-side school picture for several listings (first-time buyer use case).
 function districtCompare(rows) {
   const cols = rows.map(({ p, nb }) => {
@@ -362,7 +439,7 @@ async function handle(req, context) {
     try {
       if (isReligiousSchool) {
         const sch = await dn("schools/", { address, level: "private", limit: "12", miles: "5" });
-        return json({ address, live: true, answers: [privateSchoolsCompare(sch, q)] });
+        return json({ address, live: true, topics: ["schools"], answers: [privateSchoolsCompare(sch, q)] });
       }
       const lower = q.toLowerCase();
       let picks = properties.filter((x) => lower.includes(x.address.toLowerCase()) || lower.includes(x.address.split(" ").slice(1, 3).join(" ").toLowerCase()));
@@ -371,18 +448,18 @@ async function handle(req, context) {
       const pos = (x) => { const i = lower.indexOf(x.address.split(" ").slice(1, 3).join(" ").toLowerCase()); return i < 0 ? (x.slug === p.slug ? -1 : 1e6) : i; };
       picks = picks.sort((a, b) => pos(a) - pos(b)).slice(0, 4);
       const rows = await Promise.all(picks.map(async (x) => ({ p: x, nb: await dn("neighborhood/", { address: fullAddress(x) }) })));
-      return json({ address, live: true, answers: [districtCompare(rows)] });
+      return json({ address, live: true, topics: ["schools", "compare"], answers: [districtCompare(rows)] });
     } catch (e) {
       return json({ error: "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);
     }
   }
 
-  if (PROTECTED_Q.test(q)) {
+  if (PROTECTED_Q.test(q) || DEMOGRAPHIC_Q.test(q)) {
     return json({
-      address, compliant: true,
+      address, compliant: true, topics: [],
       answers: [{
-        tool: null, title: "What I can help with",
-        text: "Dream Neighborhood Data doesn't describe who lives in a neighborhood by race, ethnicity, religion, national origin, sex, age or family status. I can tell you about schools, safety, natural hazard risk, the housing market, nearby places, census income and education figures, and local history.",
+        tool: null, title: "Who lives here isn't something this data answers",
+        text: "Dream Neighborhood Data doesn't answer who lives in an area. Under fair housing rules it has no breakdowns by race, ethnicity, religion, national origin, sex, age, disability or family status. I can tell you about schools, safety, flood and fire risk, home prices, nearby places, local history, and similar neighborhoods.",
         facts: [],
       }],
     });
@@ -390,11 +467,13 @@ async function handle(req, context) {
 
   const topics = route(q);
   try {
-    const needsNb = topics.some((t) => t !== "history");
+    const needsNb = topics.some((t) => !["history", "similar", "compare"].includes(t));
+    const needsSim = topics.includes("similar") || topics.includes("compare");
     // Commute alone isn't in the data; pair it with an overview-free note.
-    const [nb, hist] = await Promise.all([
+    const [nb, hist, sim] = await Promise.all([
       needsNb ? dn("neighborhood/", { address }) : null,
       topics.includes("history") ? dn("city-history/", { address }) : null,
+      needsSim ? similarData(address) : null,
     ]);
     const answers = topics.map((t) => {
       switch (t) {
@@ -406,10 +485,12 @@ async function handle(req, context) {
         case "people": return peopleAnswer(nb);
         case "history": return historyAnswer(hist);
         case "commute": return commuteNote(nb);
+        case "similar": return similarAnswer(sim, p.address);
+        case "compare": return compareAnswer(sim, p.address);
         default: return overviewAnswer(nb);
       }
     });
-    return json({ address, live: true, answers });
+    return json({ address, live: true, topics: topics.filter((t) => t !== "overview"), answers });
   } catch (e) {
     const code = String(e?.message || "error");
     return json({ error: code === "not_configured" ? "not_configured" : "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);

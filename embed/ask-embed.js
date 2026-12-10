@@ -5,6 +5,8 @@
 // Finds the listing address on the host page with Dream Neighborhood's own
 // address detector (vendored verbatim, v7), then renders an "ask about this
 // home" box inside a Shadow DOM so host-page CSS can't leak in or out.
+// Under the box sit question chips that remember which topics this buyer asks
+// about, in a small first-party cookie on the host site (dn_ask_topics).
 // Questions go to /api/ask on the script's own origin; the API key never
 // leaves the server.
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
@@ -33,8 +35,6 @@ import { detectPageAddress } from "../vendor/address-detector/detect-address.js"
 h2 { margin: 6px 0 0; font-family: "Fraunces", ui-serif, Georgia, serif; font-weight: 500; font-size: 22px; letter-spacing: -.01em; color: #14201d; }
 .addr { margin: 4px 0 0; font-size: 13px; color: #6b7a72; }
 .addr b { color: #38463f; font-weight: 600; }
-.speak { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #6b7a72; cursor: pointer; user-select: none; }
-.speak input { width: 16px; height: 16px; accent-color: #3b5550; margin: 0; }
 .body { padding: 16px 20px 18px; }
 .row { display: flex; align-items: flex-start; gap: 12px; }
 form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; background: #f1ece1; border: 1px solid rgba(20,32,29,.12); border-radius: 999px; padding: 6px 6px 6px 18px; transition: border-color .15s; }
@@ -44,32 +44,27 @@ input[type=text]::placeholder { color: #6b7a72; opacity: 1; }
 .send { flex: none; width: 40px; height: 40px; border-radius: 999px; border: 0; background: #3b5550; color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .15s; }
 .send:hover { background: #2a3e3a; }
 .send:disabled { opacity: .5; cursor: default; }
-.talk { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.mic { position: relative; width: 56px; height: 56px; border-radius: 999px; border: 0; background: #14201d; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 30px -18px rgba(20,32,29,.6); transition: transform .15s, background .15s; padding: 0; }
-.mic:hover { transform: scale(1.05); }
-.mic:focus-visible, .send:focus-visible, .chip:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.mic svg { position: relative; }
-.mic.listening { background: #c0574b; transform: scale(1.04); }
-.mic.listening::after { content: ""; position: absolute; inset: 0; border-radius: 999px; animation: ring 1.4s ease-out infinite; }
-.mic:disabled { opacity: .4; cursor: not-allowed; transform: none; }
-@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(208,103,92,.55); } 100% { box-shadow: 0 0 0 16px rgba(208,103,92,0); } }
-.talk-label { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #38463f; }
-.hint { margin: 8px 0 0 18px; font-size: 11px; color: #6b7a72; }
+.send:focus-visible, .chip:focus-visible, .nav button:focus-visible, .clear:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.hint { margin: 8px 0 0 18px; font-size: 12px; color: #6b7a72; }
 .hint strong { font-weight: 600; }
-.listen { color: #c0574b; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.dot { width: 8px; height: 8px; border-radius: 999px; background: #d0675c; animation: pulse 1s ease-in-out infinite; flex: none; }
 @keyframes pulse { 50% { opacity: .35; } }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .chip { border: 1px solid rgba(20,32,29,.14); background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 500; color: #38463f; cursor: pointer; }
 .chip:hover { border-color: #3b5550; color: #3b5550; }
+.chip:disabled { opacity: .55; cursor: default; }
+.clear { border: 0; background: none; padding: 4px 2px; font-size: 11px; color: #6b7a72; text-decoration: underline; cursor: pointer; }
+.clear:hover { color: #3b5550; }
+.panel { margin-top: 16px; border: 1px solid rgba(20,32,29,.1); border-radius: 18px; background: #fbf9f4; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(20,32,29,.08); }
+.nav button { flex: none; width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #3b5550; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.nav button:hover:not(:disabled) { border-color: #3b5550; }
+.nav button:disabled { opacity: .35; cursor: default; }
+.count { font-size: 12px; font-weight: 600; color: #38463f; font-variant-numeric: tabular-nums; }
+.view { max-height: min(460px, 62vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .status { margin: 14px 0 0; font-size: 13px; color: #6b7a72; }
 .status.err { color: #a2453b; }
-.log { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
-.log:empty { display: none; }
-.q { align-self: flex-end; max-width: 88%; background: #3b5550; color: #fff; border-radius: 18px 18px 4px 18px; padding: 10px 14px; font-size: 14px; overflow-wrap: anywhere; }
-.a { background: #f6f2e9; border-radius: 4px 18px 18px 18px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #38463f; min-width: 0; }
-.a + .a { margin-top: 8px; }
-.tool { display: inline-block; max-width: 100%; margin: 0 0 8px; padding: 3px 8px; border-radius: 6px; background: rgba(59,85,80,.1); color: #3b5550; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+.q { align-self: flex-end; flex: none; max-width: 88%; background: #3b5550; color: #fff; border-radius: 18px 18px 4px 18px; padding: 10px 14px; font-size: 14px; overflow-wrap: anywhere; }
+.a { flex: none; background: #f6f2e9; border-radius: 4px 18px 18px 18px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #38463f; min-width: 0; }
 .a .t { margin: 0; font-weight: 600; color: #14201d; }
 .a .x { margin: 4px 0 0; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
@@ -86,13 +81,14 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .pending i:nth-of-type(2) { animation-delay: .15s; } .pending i:nth-of-type(3) { animation-delay: .3s; }
 .foot { border-top: 1px solid rgba(20,32,29,.08); padding: 10px 20px; font-size: 11px; color: #6b7a72; }
 .foot a { color: #3b5550; }
-@media (max-width: 520px) { .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .row { gap: 10px; } .mic { width: 52px; height: 52px; } .foot { padding: 10px 16px; } }
-@media (prefers-reduced-motion: reduce) { .mic.listening::after, .dot, .pending i { animation: none; } }
+@media (max-width: 520px) { .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
+@media (prefers-reduced-motion: reduce) { .pending i { animation: none; } }
 `;
 
-  const ICON_MIC = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>';
   const ICON_SEND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const ICON_SPARK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>';
+  const ICON_PREV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+  const ICON_NEXT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
   const h = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -100,6 +96,61 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (text != null) n.textContent = text;
     return n;
   };
+
+  // ---------- remembered topics (first-party cookie on the host page) ----------
+  // Stores only a count per topic and the last few question texts. Nothing
+  // demographic, and nothing the Ask function redirected for Fair Housing.
+  const COOKIE = "dn_ask_topics";
+  const COOKIE_MAX = 1000; // bytes, encoded
+  const TOPIC_IDS = ["schools", "safety", "risk", "market", "amenities", "commute", "history", "similar", "compare"];
+  const DEFAULT_TOPICS = ["schools", "safety", "risk", "similar"];
+  // Same keyword categories as /api/ask, used only when the server doesn't say.
+  const TOPIC_RE = {
+    commute: /commut|drive time|traffic|transit|bus line|train|get to work/i,
+    schools: /school|elementary|kindergarten|education|teacher|district/i,
+    safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
+    risk: /flood|fire|wildfire|climate|risk|hazard|heat|storm|wind|insurance|natural disaster/i,
+    market: /price|market|sell|sold|value|worth|days on market|inventory|bidding|over asking|list price/i,
+    amenities: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i,
+    history: /history|historic|founded|famous|notable|fun fact|story|past/i,
+    similar: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable/i,
+    compare: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i,
+  };
+  const SENSITIVE = /\b(race|racial|ethnic\w*|white|black|african|asian|hispanic|latin[oax]|jewish|muslim|religio\w*|church|mosque|synagogue|immigra\w*|national origin|nationality|language|gender|male|female|men|women|gay|lgbt\w*|elderly|retirees|families|kids|children|disab\w*|demograph\w*|who lives|diversity|diverse|people)\b/i;
+
+  function readTopics() {
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)dn_ask_topics=([^;]*)/);
+      if (!m) return { t: {}, q: [] };
+      const o = JSON.parse(decodeURIComponent(m[1]));
+      const t = {};
+      for (const k of TOPIC_IDS) if (o && o.t && Number.isFinite(o.t[k]) && o.t[k] > 0) t[k] = Math.min(999, Math.floor(o.t[k]));
+      const q = Array.isArray(o && o.q) ? o.q.filter((x) => typeof x === "string").slice(-3) : [];
+      return { t, q };
+    } catch (e) {
+      return { t: {}, q: [] };
+    }
+  }
+  function writeTopics(data) {
+    const attrs = "; Max-Age=" + 180 * 24 * 3600 + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    const o = { v: 1, t: data.t, q: data.q.slice(-3) };
+    let val = encodeURIComponent(JSON.stringify(o));
+    while (val.length > COOKIE_MAX && o.q.length) { o.q.shift(); val = encodeURIComponent(JSON.stringify(o)); }
+    if (val.length > COOKIE_MAX) return;
+    try { document.cookie = COOKIE + "=" + val + attrs; } catch (e) {}
+  }
+  function clearTopics() {
+    const attrs = "; Max-Age=0; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    try { document.cookie = COOKIE + "=" + attrs; } catch (e) {}
+  }
+  function remember(question, topics) {
+    if (!topics.length || SENSITIVE.test(question)) return;
+    const data = readTopics();
+    topics.forEach((k) => { data.t[k] = (data.t[k] || 0) + 1; });
+    const qq = question.replace(/\s+/g, " ").trim().slice(0, 80);
+    data.q = data.q.filter((x) => x !== qq).concat(qq).slice(-3);
+    writeTopics(data);
+  }
 
   // ---------- mount point ----------
   // Manual override + placement: <div data-dn-ask data-address="…"></div>,
@@ -130,37 +181,33 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
         <h2 id="t">Ask about this home or neighborhood</h2>
         <p class="addr" data-addr>Looking for the address on this page…</p>
       </div>
-      <label class="speak"><input type="checkbox" data-speak /> Read answers aloud</label>
     </div>
     <div class="body">
-      <div class="row">
-        <form data-form>
-          <label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>
-          <input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />
-          <button class="send" type="submit" aria-label="Send question" title="Send" data-send>${ICON_SEND}</button>
-        </form>
-        <div class="talk">
-          <button class="mic" type="button" data-mic aria-pressed="false" aria-label="Talk: ask your question out loud" title="Talk: tap and ask out loud">${ICON_MIC}</button>
-          <span class="talk-label" data-mic-label>Talk</span>
-        </div>
-      </div>
-      <p class="hint" aria-live="polite">
-        <span data-hint-idle>Type or talk. Tap <strong>Talk</strong> to ask out loud, and the answer appears right below.</span>
-        <span class="listen" data-listening hidden role="status"><span class="dot"></span>Listening… ask your question, then pause. Tap again to stop.</span>
-      </p>
+      <form data-form>
+        <label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>
+        <input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />
+        <button class="send" type="submit" aria-label="Send question" title="Send" data-send>${ICON_SEND}</button>
+      </form>
+      <p class="hint">Ask anything about this home or neighborhood. The answer appears right below.</p>
       <div class="chips" data-chips hidden></div>
       <p class="status" data-status hidden></p>
-      <div class="log" data-log aria-live="polite"></div>
+      <div class="panel" data-panel hidden>
+        <div class="nav">
+          <button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">${ICON_PREV}</button>
+          <span class="count" data-count aria-live="polite"></span>
+          <button type="button" data-next aria-label="Newer answer" title="Newer answer">${ICON_NEXT}</button>
+        </div>
+        <div class="view" data-view aria-live="polite" tabindex="0"></div>
+      </div>
     </div>
     <div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API. Prototype.</div>
   </section>`;
 
   const $ = (sel) => root.querySelector(sel);
   const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]");
-  const mic = $("[data-mic]"), micLabel = $("[data-mic-label]"), hintIdle = $("[data-hint-idle]"), listenEl = $("[data-listening]");
-  const speak = $("[data-speak]"), chips = $("[data-chips]"), statusEl = $("[data-status]"), log = $("[data-log]");
+  const chips = $("[data-chips]"), statusEl = $("[data-status]");
+  const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
   if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
-  const idlePlaceholder = input.placeholder;
 
   let address = "";
   let busy = false;
@@ -172,6 +219,56 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     statusEl.className = "status" + (err ? " err" : "");
   }
 
+  // ---------- question chips, worded for this listing ----------
+  const ABBR = { street: "St", avenue: "Ave", drive: "Dr", road: "Rd", boulevard: "Blvd", lane: "Ln", court: "Ct", place: "Pl", parkway: "Pkwy", terrace: "Ter", circle: "Cir", highway: "Hwy" };
+  function shortStreet(street) {
+    const w = street.trim().split(/\s+/);
+    if (w.length > 2 && /^(n|s|e|w|ne|nw|se|sw|north|south|east|west|northeast|northwest|southeast|southwest)\.?$/i.test(w[w.length - 1])) w.pop();
+    const last = w[w.length - 1];
+    if (last && ABBR[last.toLowerCase()]) w[w.length - 1] = ABBR[last.toLowerCase()];
+    return w.join(" ");
+  }
+  let street = "", short = "";
+  function chipFor(id) {
+    const s = short, full = street;
+    return {
+      schools: [`Schools near ${s}`, `What schools are near ${full}?`],
+      safety: [`Crime around ${s}`, `How safe is the area around ${full}? What's the crime like?`],
+      risk: [`Flood and fire risk at ${s}`, `What's the flood and fire risk at ${full}?`],
+      market: [`Home prices near ${s}`, `What are home prices and the market like near ${full}?`],
+      amenities: [`Groceries and parks near ${s}`, `What groceries, parks and restaurants are near ${full}?`],
+      commute: [`Commute from ${s}`, `What are commute times like from ${full}?`],
+      history: [`History of the area around ${s}`, `What's the history of the area around ${full}?`],
+      similar: [`Neighborhoods like ${s}`, `What neighborhoods are similar to the one around ${full}?`],
+      compare: [`Compare ${s} with similar areas`, `Compare the neighborhood around ${full} side by side with similar neighborhoods nearby.`],
+    }[id];
+  }
+  function renderChips() {
+    chips.textContent = "";
+    const { t } = readTopics();
+    const asked = Object.keys(t).sort((a, b) => t[b] - t[a] || TOPIC_IDS.indexOf(a) - TOPIC_IDS.indexOf(b));
+    const order = asked.concat(DEFAULT_TOPICS.filter((k) => !asked.includes(k))).slice(0, 4);
+    chips.setAttribute("data-order", order.join(","));
+    for (const id of order) {
+      const [label, q] = chipFor(id);
+      const c = h("button", "chip", label);
+      c.type = "button";
+      c.setAttribute("data-topic", id);
+      c.disabled = busy;
+      c.addEventListener("click", () => ask(q));
+      chips.appendChild(c);
+    }
+    if (asked.length) {
+      const clr = h("button", "clear", "clear");
+      clr.type = "button";
+      clr.title = "Forget the topics you've asked about on this site";
+      clr.setAttribute("aria-label", "Clear remembered questions");
+      clr.addEventListener("click", () => { clearTopics(); renderChips(); });
+      chips.appendChild(clr);
+    }
+    chips.hidden = false;
+  }
+
   // ---------- address: manual override first, else the DN detector ----------
   function setAddress(a, how) {
     address = a;
@@ -180,18 +277,9 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     const b = h("b", "", a);
     addrEl.append("Asking about ", b, how === "manual" ? " (set by the site)" : "");
     input.disabled = false;
-    const street = a.split(",")[0];
-    [
-      ["How are the schools?", `How are the schools near ${street}?`],
-      ["Flood risk & commute", `What's the flood risk at ${street}, and what are commute times like?`],
-      ["Catholic schools nearby", `What are the three best Catholic schools near ${street}? Show them side by side.`],
-    ].forEach(([label, q]) => {
-      const c = h("button", "chip", label);
-      c.type = "button";
-      c.addEventListener("click", () => ask(q));
-      chips.appendChild(c);
-    });
-    chips.hidden = false;
+    street = a.split(",")[0].trim();
+    short = shortStreet(street);
+    renderChips();
   }
   input.disabled = true;
   if (manual) {
@@ -208,13 +296,9 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     });
   }
 
-  // ---------- rendering (same answer card as the live tab) ----------
-  function renderAnswer(col, a, addr) {
+  // ---------- rendering (same answer card as the live tab, minus tool labels) ----------
+  function renderAnswer(col, a) {
     const card = h("div", "a");
-    if (a.tool) {
-      const call = h("span", "tool", `⚙ ${a.tool}(address: "${String(addr || "").split(",")[0]}…"${a.args ? ", " + a.args : ""})`);
-      card.appendChild(call);
-    }
     card.appendChild(h("p", "t", a.title));
     card.appendChild(h("p", "x", a.text));
     if (a.facts && a.facts.length) {
@@ -251,33 +335,52 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     col.appendChild(card);
   }
 
-  function say(text) {
-    if (!speak.checked || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.slice(0, 900));
-    u.rate = 1.02;
-    window.speechSynthesis.speak(u);
+  // ---------- one answer at a time, with arrows ----------
+  const entries = []; // [{ el }], oldest first
+  let current = -1;
+  function show(i) {
+    if (!entries.length) return;
+    current = Math.max(0, Math.min(entries.length - 1, i));
+    view.textContent = "";
+    view.appendChild(entries[current].el);
+    view.scrollTop = 0;
+    countEl.textContent = `${current + 1} of ${entries.length}`;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === entries.length - 1;
+    panel.hidden = false;
   }
-  if (!("speechSynthesis" in window)) speak.closest("label").style.display = "none";
+  prevBtn.addEventListener("click", () => show(current - 1));
+  nextBtn.addEventListener("click", () => show(current + 1));
+  view.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
+  });
+
+  function setBusy(b) {
+    busy = b;
+    send.disabled = b;
+    chips.querySelectorAll(".chip").forEach((c) => { c.disabled = b; });
+  }
 
   async function ask(q) {
     q = (q || "").trim();
     if (!q || busy || !ready) return;
-    busy = true;
-    send.disabled = true;
+    setBusy(true);
     input.value = "";
     setStatus("");
-    const pair = h("div");
-    pair.style.cssText = "display:flex;flex-direction:column;gap:8px";
-    pair.appendChild(h("div", "q", q));
+    const el = h("div");
+    el.style.cssText = "display:flex;flex-direction:column;gap:8px";
+    el.appendChild(h("div", "q", q));
     const col = h("div");
+    col.style.cssText = "display:flex;flex-direction:column;gap:8px";
     const pending = h("div", "a");
     const pe = h("span", "pending");
-    pe.innerHTML = "<span>calling dream-neighborhood</span><i>●</i><i>●</i><i>●</i>";
+    pe.innerHTML = "<span>Looking that up</span><i>●</i><i>●</i><i>●</i>";
     pending.appendChild(pe);
     col.appendChild(pending);
-    pair.appendChild(col);
-    log.prepend(pair); // newest on top, directly under the box
+    el.appendChild(col);
+    entries.push({ el });
+    show(entries.length - 1);
     try {
       const r = await fetch(ENDPOINT, {
         method: "POST",
@@ -287,66 +390,24 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       const j = await r.json().catch(() => ({}));
       pending.remove();
       if (!r.ok || !j.answers) {
-        renderAnswer(col, { tool: null, title: "Hmm", text: j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] }, "");
+        renderAnswer(col, { title: "Hmm", text: j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] });
       } else {
-        j.answers.forEach((a) => renderAnswer(col, a, j.address));
-        say(j.answers.map((a) => a.text).join(" "));
+        j.answers.forEach((a) => renderAnswer(col, a));
+        if (!j.compliant) {
+          const topics = Array.isArray(j.topics)
+            ? j.topics.filter((t) => TOPIC_IDS.includes(t))
+            : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
+          remember(q, topics);
+        }
       }
     } catch (e) {
       pending.remove();
-      renderAnswer(col, { tool: null, title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] }, "");
+      renderAnswer(col, { title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] });
     } finally {
-      busy = false;
-      send.disabled = false;
+      setBusy(false);
+      if (entries[current] && entries[current].el === el) view.scrollTop = 0;
     }
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
-
-  // ---------- voice input (Web Speech API; no service, no keys) ----------
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    mic.disabled = true;
-    mic.title = "Voice isn't supported in this browser. Type your question instead.";
-    mic.setAttribute("aria-label", "Voice isn't supported in this browser");
-    micLabel.style.opacity = ".5";
-    hintIdle.textContent = "Type your question. Voice works in browsers with speech support, such as Chrome, Edge and Safari.";
-  } else {
-    let rec = null;
-    mic.addEventListener("click", () => {
-      if (!ready) return;
-      if (rec) { rec.stop(); return; }
-      rec = new SR();
-      rec.lang = "en-US";
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-      mic.classList.add("listening");
-      mic.setAttribute("aria-pressed", "true");
-      input.placeholder = "Listening…";
-      micLabel.textContent = "Listening…";
-      hintIdle.hidden = true;
-      listenEl.hidden = false;
-      let finalText = "";
-      rec.onresult = (ev) => {
-        let t = "";
-        for (let i = 0; i < ev.results.length; i++) {
-          t += ev.results[i][0].transcript;
-          if (ev.results[i].isFinal) finalText = t;
-        }
-        input.value = t;
-      };
-      rec.onerror = () => {};
-      rec.onend = () => {
-        mic.classList.remove("listening");
-        mic.setAttribute("aria-pressed", "false");
-        listenEl.hidden = true;
-        hintIdle.hidden = false;
-        micLabel.textContent = "Talk";
-        input.placeholder = idlePlaceholder;
-        rec = null;
-        if (finalText || input.value) ask(finalText || input.value);
-      };
-      rec.start();
-    });
-  }
 })();
