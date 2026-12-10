@@ -1,0 +1,274 @@
+---
+// Conversational replacement for the neighborhood widget.
+// Questions go to /api/ask (a Netlify Function) which calls Dream Neighborhood
+// Data server-side, the same tools an AI assistant uses over MCP.
+import Icon from "./Icon.astro";
+import { properties, fullAddress } from "../data/properties.js";
+
+const {
+  listing = null, // slug to lock the box to one listing
+  prompts = [
+    "How are the schools near here?",
+    "Is it safe to walk around at night?",
+    "What's the flood or wildfire risk?",
+    "Are homes selling over asking?",
+    "Where's the nearest grocery store and park?",
+    "Tell me a little local history",
+  ],
+  variant = "full", // "full" | "inline"
+  heading = "Ask about this neighborhood",
+} = Astro.props;
+
+const choices = properties.map((p) => ({ slug: p.slug, label: `${p.address} · ${p.neighborhood}`, address: fullAddress(p) }));
+const current = choices.find((c) => c.slug === listing) || choices.find((c) => c.slug === "2436-lake-view-ave") || choices[0];
+const id = `ask-${Math.random().toString(36).slice(2, 8)}`;
+const dark = variant === "inline";
+---
+<section
+  class:list={[
+    "ask-nb overflow-hidden rounded-[1.75rem]",
+    dark ? "bg-ink text-paper" : "border border-ink/8 bg-white shadow-card",
+  ]}
+  data-ask
+  data-listing={current.slug}
+  aria-labelledby={`${id}-h`}
+>
+  <div class:list={["flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6", dark ? "" : ""]}>
+    <div class="min-w-0">
+      <span class:list={["eyebrow", dark ? "text-forest-light" : ""]}><Icon name="sparkle" class="h-4 w-4" /> Dream Neighborhood Data · MCP</span>
+      <h2 id={`${id}-h`} class:list={["mt-2 font-display text-2xl", dark ? "text-white" : "text-ink"]}>{heading}</h2>
+    </div>
+    <label class:list={["flex cursor-pointer items-center gap-2 text-xs font-medium", dark ? "text-paper/70" : "text-muted"]}>
+      <input type="checkbox" data-speak class="h-4 w-4 accent-[#3b5550]" />
+      Read answers aloud
+    </label>
+  </div>
+
+  {listing ? (
+    <p class:list={["px-5 pt-2 text-sm sm:px-7", dark ? "text-paper/70" : "text-muted"]}>
+      <Icon name="pin" class="mr-1 inline h-4 w-4 align-[-2px] text-forest-light" />{current.address}
+    </p>
+  ) : (
+    <div class="px-5 pt-3 sm:px-7">
+      <label for={`${id}-sel`} class="text-xs font-semibold uppercase tracking-wider text-muted">Listing</label>
+      <select id={`${id}-sel`} data-select class="mt-1 w-full rounded-xl border border-ink/12 bg-cream px-3 py-2.5 text-sm text-ink outline-none focus:border-forest sm:w-auto">
+        {choices.map((c) => <option value={c.slug} selected={c.slug === current.slug}>{c.label}</option>)}
+      </select>
+    </div>
+  )}
+
+  <div
+    data-log
+    class:list={["mt-4 max-h-[34rem] min-h-[9rem] space-y-4 overflow-y-auto px-5 py-4 sm:px-7", dark ? "bg-white/[0.04]" : "bg-cream/60"]}
+    aria-live="polite"
+  >
+    <div class="flex gap-3">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest text-white"><Icon name="home" class="h-4 w-4" /></span>
+      <p class:list={["rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed", dark ? "bg-white/10 text-paper" : "bg-white text-ink-soft shadow-soft"]}>
+        Hi! Ask me anything about the neighborhood around <strong class:list={[dark ? "text-white" : "text-ink"]} data-addr>{current.address.split(",")[0]}</strong>, in your own words. Type it, or tap the mic and just say it.
+      </p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-2 px-5 pt-4 sm:px-7" data-prompts>
+    {prompts.map((q) => (
+      <button type="button" data-prompt={q} class:list={["rounded-full border px-3 py-1.5 text-xs font-medium transition-colors", dark ? "border-white/15 text-paper/85 hover:border-forest-light hover:text-white" : "border-ink/12 text-ink-soft hover:border-forest hover:text-forest"]}>{q}</button>
+    ))}
+  </div>
+
+  <form data-form class="flex items-center gap-2 px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
+    <label for={`${id}-q`} class="sr-only">Your question</label>
+    <input
+      id={`${id}-q`}
+      data-input
+      type="text"
+      maxlength="300"
+      autocomplete="off"
+      placeholder="e.g. Is there a good elementary school within walking distance?"
+      class:list={["min-w-0 flex-1 rounded-full border px-5 py-3 text-sm outline-none", dark ? "border-white/15 bg-white/10 text-white placeholder:text-paper/45 focus:border-forest-light" : "border-ink/12 bg-cream text-ink focus:border-forest"]}
+    />
+    <button type="button" data-mic hidden aria-label="Ask by voice" title="Ask by voice" class:list={["grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors", dark ? "border-white/20 text-white hover:bg-white/10" : "border-ink/15 text-ink hover:border-forest hover:text-forest"]}>
+      <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+    </button>
+    <button type="submit" class="btn btn-primary shrink-0 !px-5 !py-3" aria-label="Ask">
+      <span class="hidden sm:inline">Ask</span><Icon name="arrow" class="h-4 w-4" />
+    </button>
+  </form>
+
+  <p class:list={["border-t px-5 py-3 text-[11px] leading-relaxed sm:px-7", dark ? "border-white/10 text-paper/50" : "border-ink/8 text-muted"]}>
+    Live answers from Dream Neighborhood Data, fair-housing compliant mode. On this demo site your question is routed to the matching data tools and the response is formatted for you; in an AI assistant connected over MCP, the AI picks the tools itself.
+  </p>
+</section>
+
+<style>
+  .ask-nb [data-log]::-webkit-scrollbar { width: 6px; }
+  .ask-nb [data-log]::-webkit-scrollbar-thumb { background: rgba(92, 122, 114, 0.35); border-radius: 9999px; }
+  .ask-nb .dot { animation: askdot 1.2s infinite ease-in-out; }
+  .ask-nb .dot:nth-child(2) { animation-delay: 0.15s; }
+  .ask-nb .dot:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes askdot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+  .ask-nb [data-mic].listening { background: #b4463b; border-color: #b4463b; color: #fff; }
+</style>
+
+<script>
+  type Fact = { label: string; value: string; sub?: string | null };
+  type Answer = { tool: string | null; args?: string; title: string; text: string; facts: Fact[]; source?: string };
+
+  const el = (tag: string, cls = "", text?: string) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  document.querySelectorAll<HTMLElement>("[data-ask]").forEach((root) => {
+    const dark = root.classList.contains("bg-ink");
+    const log = root.querySelector<HTMLElement>("[data-log]")!;
+    const form = root.querySelector<HTMLFormElement>("[data-form]")!;
+    const input = root.querySelector<HTMLInputElement>("[data-input]")!;
+    const mic = root.querySelector<HTMLButtonElement>("[data-mic]")!;
+    const speak = root.querySelector<HTMLInputElement>("[data-speak]")!;
+    const select = root.querySelector<HTMLSelectElement>("[data-select]");
+    const addrEl = root.querySelector<HTMLElement>("[data-addr]");
+    let listing = root.dataset.listing || "";
+    let busy = false;
+
+    if (!("speechSynthesis" in window)) speak.closest("label")?.classList.add("hidden");
+
+    select?.addEventListener("change", () => {
+      listing = select.value;
+      const label = select.options[select.selectedIndex].text.split(" · ")[0];
+      if (addrEl) addrEl.textContent = label;
+      addSystem(`Switched to ${label}.`);
+    });
+
+    const scroll = () => (log.scrollTop = log.scrollHeight);
+    const bubbleBase = dark ? "bg-white/10 text-paper" : "bg-white text-ink-soft shadow-soft";
+
+    function addSystem(t: string) {
+      log.appendChild(el("p", `text-center text-xs ${dark ? "text-paper/45" : "text-muted"}`, t));
+      scroll();
+    }
+    function addUser(t: string) {
+      const row = el("div", "flex justify-end");
+      row.appendChild(el("p", "max-w-[85%] rounded-2xl rounded-tr-sm bg-forest px-4 py-3 text-sm text-white", t));
+      log.appendChild(row);
+      scroll();
+    }
+    function addBot() {
+      const row = el("div", "flex gap-3");
+      const av = el("span", "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest text-white text-xs font-bold", "DN");
+      const col = el("div", "min-w-0 flex-1 space-y-2");
+      const pending = el("div", `inline-flex items-center gap-2 rounded-2xl rounded-tl-sm px-4 py-3 text-xs ${bubbleBase}`);
+      pending.innerHTML = '<span class="font-mono opacity-70">calling dream-neighborhood</span><span class="dot">●</span><span class="dot">●</span><span class="dot">●</span>';
+      col.appendChild(pending);
+      row.append(av, col);
+      log.appendChild(row);
+      scroll();
+      return { col, pending };
+    }
+    function renderAnswer(col: HTMLElement, a: Answer, address: string) {
+      const card = el("div", `rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed ${bubbleBase}`);
+      if (a.tool) {
+        const call = el("p", `mb-2 inline-flex max-w-full items-center gap-1.5 truncate rounded-md px-2 py-1 font-mono text-[11px] ${dark ? "bg-black/30 text-forest-light" : "bg-forest/8 text-forest"}`);
+        call.textContent = `⚙ ${a.tool}(address: "${address.split(",")[0]}…"${a.args ? `, ${a.args}` : ""})`;
+        call.title = `MCP tool: ${a.tool}`;
+        card.appendChild(call);
+      }
+      card.appendChild(el("p", `font-semibold ${dark ? "text-white" : "text-ink"}`, a.title));
+      card.appendChild(el("p", "mt-1", a.text));
+      if (a.facts?.length) {
+        const grid = el("div", "mt-3 grid gap-2 sm:grid-cols-2");
+        for (const f of a.facts) {
+          const fc = el("div", `rounded-xl px-3 py-2 ${dark ? "bg-black/25" : "bg-cream"}`);
+          fc.appendChild(el("p", `text-[11px] ${dark ? "text-paper/55" : "text-muted"}`, f.label));
+          fc.appendChild(el("p", `text-[13px] font-semibold ${dark ? "text-white" : "text-ink"}`, f.value));
+          if (f.sub) fc.appendChild(el("p", `text-[11px] ${dark ? "text-paper/55" : "text-muted"}`, f.sub));
+          grid.appendChild(fc);
+        }
+        card.appendChild(grid);
+      }
+      if (a.source) card.appendChild(el("p", `mt-3 text-[11px] leading-snug ${dark ? "text-paper/45" : "text-muted"}`, `Source: ${a.source}`));
+      col.appendChild(card);
+    }
+
+    function say(text: string) {
+      if (!speak.checked || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.slice(0, 900));
+      u.rate = 1.02;
+      window.speechSynthesis.speak(u);
+    }
+
+    async function ask(q: string) {
+      q = q.trim();
+      if (!q || busy) return;
+      busy = true;
+      addUser(q);
+      input.value = "";
+      const { col, pending } = addBot();
+      try {
+        const r = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question: q, listing }),
+        });
+        const j = await r.json().catch(() => ({}));
+        pending.remove();
+        if (!r.ok || !j.answers) {
+          renderAnswer(col, { tool: null, title: "Hmm", text: j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] }, "");
+        } else {
+          for (const a of j.answers as Answer[]) renderAnswer(col, a, j.address);
+          say((j.answers as Answer[]).map((a) => a.text).join(" "));
+        }
+      } catch {
+        pending.remove();
+        renderAnswer(col, { tool: null, title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] }, "");
+      } finally {
+        busy = false;
+        scroll();
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      ask(input.value);
+    });
+    root.querySelectorAll<HTMLButtonElement>("[data-prompt]").forEach((b) =>
+      b.addEventListener("click", () => ask(b.dataset.prompt || "")),
+    );
+
+    // Voice input via the browser Web Speech API (Chrome, Edge, Safari).
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SR) {
+      mic.hidden = false;
+      let rec: any = null;
+      mic.addEventListener("click", () => {
+        if (rec) { rec.stop(); return; }
+        rec = new SR();
+        rec.lang = "en-US";
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        mic.classList.add("listening");
+        input.placeholder = "Listening…";
+        let finalText = "";
+        rec.onresult = (ev: any) => {
+          let t = "";
+          for (let i = 0; i < ev.results.length; i++) {
+            t += ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalText = t;
+          }
+          input.value = t;
+        };
+        rec.onerror = () => {};
+        rec.onend = () => {
+          mic.classList.remove("listening");
+          input.placeholder = "e.g. Is there a good elementary school within walking distance?";
+          rec = null;
+          if (finalText || input.value) ask(finalText || input.value);
+        };
+        rec.start();
+      });
+    }
+  });
+</script>

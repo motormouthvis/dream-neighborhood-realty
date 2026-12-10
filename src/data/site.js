@@ -21,6 +21,7 @@ export const nav = [
   { label: "Listings", href: "/listings/" },
   { label: "Neighborhoods", href: "/neighborhoods/", matchSection: "neighborhoods" },
   { label: "Neighborhood Explorer", href: "/neighborhood-explorer/" },
+  { label: "Ask Dream Neighborhood", href: "/ask-dream-neighborhood/" },
 ];
 
 /** Shown in the footer Pages column after main nav links. */
