@@ -24,6 +24,7 @@ import { detectPageAddress } from "../vendor/address-detector/detect-address.js"
   const CSS = `
 :host { all: initial; display: block; contain: content; }
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 .dn { letter-spacing: normal; word-spacing: normal; text-transform: none; text-indent: 0; text-shadow: none; text-decoration: none; font-style: normal; font-weight: 400; font-variant: normal; white-space: normal; direction: ltr; visibility: visible; font-family: "Urbanist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14201d; line-height: 1.45; -webkit-font-smoothing: antialiased; text-align: left; font-size: 16px; }
 .dn button, .dn input { font-family: inherit; }
 .card { background: #fff; border: 1px solid rgba(20,32,29,.1); border-radius: 24px; box-shadow: 0 18px 40px -24px rgba(20,32,29,.45); overflow: hidden; max-width: 100%; }
