@@ -175,6 +175,8 @@ const dark = variant === "inline";
     const status = root.querySelector<HTMLElement>("[data-listening]")!;
     const hintIdle = root.querySelector<HTMLElement>("[data-hint-idle]")!;
     const micLabel = root.querySelector<HTMLElement>("[data-mic-label]")!;
+    // Shorter placeholder on narrow phones so it isn't cut off.
+    if (window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
     const idlePlaceholder = input.placeholder;
     let listing = root.dataset.listing || "";
     let busy = false;
