@@ -9,7 +9,7 @@ import { stats, propertyTypes, testimonials, articles, site } from "../data/site
 const featured = properties.filter((p) => p.featured).slice(0, 3);
 const latest = properties.slice(0, 6);
 ---
-<Base>
+<Base disablePopup={true}>
   <!-- HERO -->
   <section class="relative overflow-hidden">
     <div class="container-page grid items-center gap-10 py-14 lg:grid-cols-2 lg:py-20">
