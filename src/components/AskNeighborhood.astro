@@ -181,6 +181,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const countEl = $("[data-count]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
 
+    if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask anything about this home…";
     let slug = root.dataset.listing || "";
     let busy = false;
     let showAll = false;
