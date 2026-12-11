@@ -97,9 +97,9 @@ const TOPICS = [
   { id: "schools", re: /school|elementary|middle school|high school|kindergarten|education|teacher|district|kids? (go|attend)/i },
   { id: "safety", re: /crime|safe|safety|danger|violent|theft|burglar|police/i },
   { id: "risk", re: /flood|fire|wildfire|climate|risk|hazard|heat|storm|wind|insurance|natural disaster/i },
-  { id: "market", re: /price|market|sell|sold|value|worth|days on market|inventory|bidding|over asking|list price/i },
+  { id: "market", re: /price|market|\brent(s|er|ers|ing|al)?\b|\bown(er|ers|ership)\b|homeowner|sell|sold|value|worth|days on market|inventory|bidding|over asking|list price/i },
   { id: "amenities", re: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i },
-  { id: "people", re: /income|earn|educat|degree|college|rent|renter|own(er|ership)?|homeowner|population|dense|density|employ/i },
+  { id: "people", re: /income|\bearn|educat|degree|college|population|\bdens(e|ity)\b|employ|\bjobs?\b/i },
   { id: "history", re: /history|historic|founded|famous|notable|fun fact|story|past/i },
   { id: "similar", re: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable (neighbou?rhood|area)s?/i },
   { id: "compare", re: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i },
@@ -113,6 +113,9 @@ const PROTECTED_Q = /\b(race|racial|ethnic|ethnicity|white|black|african|asian|h
 const RELIGIOUS_SCHOOL = /(catholic|parochial|christian|religious|faith[- ]based|church|jewish|lutheran|episcopal|islamic)\b.*school|school.*(catholic|parochial|christian|religious|faith[- ]based)/i;
 const COMPARE = /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i;
 
+// Briefings a chip may ask for by name (the embed's chips).
+const BRIEFINGS = ["overview", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+
 function route(q) {
   let ids = TOPICS.map((t) => ({ id: t.id, at: q.search(t.re) })).filter((t) => t.at >= 0)
     .sort((a, b) => a.at - b.at).map((t) => t.id);
@@ -122,137 +125,195 @@ function route(q) {
   return ids.slice(0, 3);
 }
 
-// ---------- answer builders (each returns {tool, title, text, facts, source}) ----------
+// ---------- standard briefings (each returns {tool, title, text, facts, source}) ----------
+// Every briefing has a FIXED set of facts in a FIXED order, whatever the
+// address. A missing value reads "Not available" instead of dropping the row,
+// so a buyer who taps the same chip on two homes gets two cards that line up
+// field for field. Order of the briefings themselves follows the Dream
+// Neighborhood widget's tabs (see BRIEFING_ORDER in the embed).
+const NA = "Not available";
+const has = (v) => v != null && v !== "" && !Number.isNaN(v);
+const val = (v, fmt) => (has(v) ? fmt(v) : NA);
+const per1k = (rate, g) => (has(rate) ? `${Number(rate).toFixed(1)} per 1,000${g ? ` · grade ${g}` : ""}` : NA);
+const cap = (s) => String(s || "").replace(/^\w/, (m) => m.toUpperCase());
+
+function nearestPublic(list, level) {
+  return list.find((s) => !s.is_private && s.school_level === level) || null;
+}
+function schoolFact(label, s) {
+  if (!s) return { label, value: "None in the 15 closest" };
+  return {
+    label,
+    value: `${s.name} · ${mi(s.distance_miles)}`,
+    sub: s.assessment ? `Reading ${pct(s.assessment.read_pct_prof)} · Math ${pct(s.assessment.math_pct_prof)} proficient (${s.assessment.vintage})` : `Grades ${gradeSpan(s.grade_low, s.grade_high)} · test results not reported`,
+  };
+}
 function schoolsAnswer(nb) {
-  const list = nb.schools?.nearby || [];
+  const list = nb?.schools?.nearby || [];
   const pub = list.filter((s) => !s.is_private);
-  const priv = list.filter((s) => s.is_private);
-  const top = pub.slice(0, 3);
-  const best = [...pub].filter((s) => s.assessment?.read_pct_prof != null)
-    .sort((a, b) => b.assessment.read_pct_prof - a.assessment.read_pct_prof)[0];
-  const district = nb.schools?.district?.name;
-  const facts = top.map((s) => ({
-    label: s.name,
-    value: `${gradeSpan(s.grade_low, s.grade_high)} · ${levelName(s)} · ${mi(s.distance_miles)}`,
-    sub: s.assessment ? `Reading ${pct(s.assessment.read_pct_prof)} · Math ${pct(s.assessment.math_pct_prof)} proficient (${s.assessment.vintage})` : null,
-  }));
-  let text = `The closest public school is ${top[0]?.name ?? "not listed"}${top[0] ? `, ${mi(top[0].distance_miles)} away (grades ${gradeSpan(top[0].grade_low, top[0].grade_high)})` : ""}.`;
-  if (district) text += ` This address is in ${district}.`;
+  const elem = nearestPublic(list, "elementary"), mid = nearestPublic(list, "middle"), high = nearestPublic(list, "high");
+  const district = nb?.schools?.district?.name;
   const far = list.length ? Math.max(...list.map((s) => s.distance_miles || 0)) : 0;
-  if (list.length) text += ` Of the ${list.length} closest schools (all within ${mi(far)}), ${pub.length} are public or charter and ${priv.length} are private.`;
-  if (best) text += ` Of the nearby public schools, ${best.name} posts the highest reading proficiency at ${pct(best.assessment.read_pct_prof)}.`;
-  return { tool: "get_schools", title: "Schools", text, facts, source: "NCES Common Core of Data, EDFacts assessments and CRDC, via Dream Neighborhood Data. Proficiency years shown per school." };
+  const text = list.length
+    ? `${district ? `This home is in ${district}. ` : ""}Closest public schools by level, with state test results where reported.`
+    : "Dream Neighborhood Data doesn't list schools near this address.";
+  return {
+    tool: "get_schools", title: "Schools", text,
+    facts: [
+      { label: "School district", value: district || NA },
+      schoolFact("Closest public elementary", elem),
+      schoolFact("Closest public middle", mid),
+      schoolFact("Closest public high", high),
+      { label: "15 closest schools", value: list.length ? `${pub.length} public/charter · ${list.length - pub.length} private` : NA, sub: list.length ? `All within ${mi(far)}` : null },
+    ],
+    source: "NCES Common Core of Data, EDFacts assessments and CRDC, via Dream Neighborhood Data. Proficiency years shown per school.",
+  };
 }
 
 function safetyAnswer(nb) {
-  const t = nb.crime?.tract, city = nb.crime?.place?.crime;
-  if (!t) return { tool: "get_crime", title: "Safety", text: "Dream Neighborhood Data doesn't have a neighborhood crime estimate for this address.", facts: [] };
-  const text = `For this neighborhood, Dream Neighborhood estimates about ${t.violent_rate_per_1k?.toFixed(1)} violent and ${t.property_rate_per_1k?.toFixed(1)} property crimes per 1,000 residents a year (grades ${t.violent_grade} and ${t.property_grade}).` +
-    (city ? ` City-wide, ${city.agency_name} reported ${city.violent_rate_per_100k?.toLocaleString("en-US")} violent and ${city.property_rate_per_100k?.toLocaleString("en-US")} property crimes per 100,000 residents in ${city.year}.` : "");
+  const t = nb?.crime?.tract, z = nb?.crime?.zip, c = nb?.crime?.place?.estimate;
+  const text = t
+    ? `Estimated crimes per 1,000 residents a year, for this neighborhood, its ZIP code and the city as a whole. Letter grades are estimates, not an official rating.`
+    : "Dream Neighborhood Data doesn't have a neighborhood crime estimate for this address; city-wide figures are shown where available.";
   return {
-    tool: "get_crime", title: "Safety",
+    tool: "get_crime", title: "Crime",
     text,
     facts: [
-      { label: "Violent (est.)", value: `${t.violent_rate_per_1k?.toFixed(1)} per 1k · ${t.violent_grade}` },
-      { label: "Property (est.)", value: `${t.property_rate_per_1k?.toFixed(1)} per 1k · ${t.property_grade}` },
+      { label: "Violent crime, this neighborhood", value: per1k(t?.violent_rate_per_1k, t?.violent_grade) },
+      { label: "Property crime, this neighborhood", value: per1k(t?.property_rate_per_1k, t?.property_grade) },
+      { label: "Violent crime, this ZIP code", value: per1k(z?.violent_rate_per_1k, z?.violent_grade) },
+      { label: "Property crime, this ZIP code", value: per1k(z?.property_rate_per_1k, z?.property_grade) },
+      { label: "Violent crime, city-wide", value: per1k(c?.violent_rate_per_1k, c?.violent_grade), sub: c?.source_years ? `Reported ${c.source_years}` : null },
+      { label: "Property crime, city-wide", value: per1k(c?.property_rate_per_1k, c?.property_grade), sub: c?.source_years ? `Reported ${c.source_years}` : null },
     ],
-    source: `${t.method_text} ${city?.attribution ?? ""}`.trim(),
+    source: [t?.method_text, c?.attribution].filter(Boolean).join(" ") || "FBI Crime Data Explorer via Dream Neighborhood Data.",
   };
 }
 
 const HAZARD_WORDS = [
   ["inland_flood", /flood/i], ["coastal_flood", /flood|coast/i], ["wildfire", /fire/i],
   ["heat_wave", /heat/i], ["strong_wind", /wind|storm/i], ["hurricane", /hurricane|storm/i],
-  ["tornado", /tornado/i], ["lightning", /lightning|storm/i], ["earthquake", /earthquake|quake/i],
+  ["tornado", /tornado/i], ["lightning", /lightning|storm/i],
 ];
 const hazardName = (k) => k.replace(/_/g, " ");
+// Fixed rows, same order for every home.
+const RISK_ROWS = [["inland_flood", "Flooding (rivers, rain)"], ["coastal_flood", "Coastal flooding"], ["wildfire", "Wildfire"], ["heat_wave", "Heat waves"], ["strong_wind", "Strong wind"], ["hurricane", "Hurricanes"], ["tornado", "Tornadoes"]];
+function hazardValue(c, k) {
+  const r = c?.[`${k}_risk_rating`], s = c?.[`${k}_risk_score`];
+  if (!r || /^(No Rating|Not Applicable)$/i.test(r)) return "No rating here";
+  return has(s) ? `${r} · ${Math.round(s)}/100` : r;
+}
 function riskAnswer(nb, q = "") {
-  const c = nb.climate?.tract;
-  if (!c) return { tool: "get_climate", title: "Natural hazard risk", text: "No FEMA risk data for this tract.", facts: [] };
-  const all = Object.keys(c).filter((k) => /_risk_score$/.test(k) && k !== "risk_score")
-    .map((k) => ({ key: k.replace(/_risk_score$/, ""), score: c[k], rating: c[k.replace("_score", "_rating")] }));
-  const asked = HAZARD_WORDS.filter(([k, re]) => re.test(q)).map(([k]) => all.find((h) => h.key === k)).filter(Boolean);
-  const drivers = all.filter((h) => h.score > 0 && !/^(Very Low|No Rating)$/i.test(h.rating || ""))
-    .sort((a, b) => b.score - a.score).slice(0, 3);
-  let text = `FEMA's National Risk Index rates this census tract "${c.risk_rating}" overall (score ${Math.round(c.risk_score)} of 100).`;
-  if (asked.length) text += ` ${asked.map((h) => `${hazardName(h.key).replace(/^\w/, (m) => m.toUpperCase())}: ${h.rating === "No Rating" ? "no rating for this tract" : `${h.rating} (${Math.round(h.score)})`}`).join(". ")}.`;
-  const extra = drivers.filter((d) => !asked.includes(d));
-  if (extra.length) text += ` ${asked.length ? "Other notable" : "The main"} drivers: ${extra.map((h) => `${hazardName(h.key)} (${h.rating})`).join(", ")}.`;
-  const shown = [...asked, ...extra].slice(0, 3);
+  const c = nb?.climate?.tract;
+  if (!c) return { tool: "get_climate", title: "Flood & fire risk", text: "No FEMA risk data for this neighborhood.", facts: [{ label: "Overall FEMA risk", value: NA }, ...RISK_ROWS.map(([, l]) => ({ label: l, value: NA }))] };
+  const asked = HAZARD_WORDS.filter(([, re]) => re.test(q)).map(([k]) => k).filter((k) => c[`${k}_risk_rating`]);
+  let text = `FEMA's National Risk Index rates this neighborhood "${c.risk_rating}" overall.`;
+  if (asked.length) text += ` You asked about ${[...new Set(asked.map(hazardName))].join(" and ")}: see ${asked.length > 1 ? "those rows" : "that row"} below.`;
+  text += " Higher scores mean more risk relative to the rest of the U.S.";
   return {
-    tool: "get_climate", title: "Natural hazard risk", text,
-    facts: [{ label: "Overall", value: `${c.risk_rating} · ${Math.round(c.risk_score)}/100` }, ...shown.map((h) => ({ label: hazardName(h.key).replace(/^\w/, (m) => m.toUpperCase()), value: h.rating === "No Rating" ? "No rating" : `${h.rating} · ${Math.round(h.score)}` }))],
-    source: `FEMA National Risk Index (${c.nri_version}), census tract. Higher score means more relative risk.`,
+    tool: "get_climate", title: "Flood & fire risk", text,
+    facts: [{ label: "Overall FEMA risk", value: hazardValue({ x_risk_rating: c.risk_rating, x_risk_score: c.risk_score }, "x") }, ...RISK_ROWS.map(([k, l]) => ({ label: l, value: hazardValue(c, k) }))],
+    source: `FEMA National Risk Index (${c.nri_version}), census tract.`,
   };
 }
 
+// Mirrors the widget's Housing & Market Trends drawer: Housing, Prices,
+// Supply & Demand, Market Pace.
 function marketAnswer(nb) {
-  const z = nb.housing?.zip, co = nb.housing?.county;
-  if (!z) return { tool: "get_neighborhood", args: "sections: [housing]", title: "Housing market", text: "No recent ZIP-level market data for this address.", facts: [] };
-  const text = `In ZIP ${z.geoid}, the median sale price was ${money(z.median_sale_price)} (${z.median_sale_price_yoy >= 0 ? "up" : "down"} ${frac(Math.abs(z.median_sale_price_yoy))} year over year). Homes sold in a median ${z.median_dom} days, ${frac(z.sold_above_list, 0)} went over list price, and they sold at ${frac(z.avg_sale_to_list)} of asking on average.` +
-    (co ? ` The ${nb.location?.county?.name ?? ""} County median was ${money(co.median_sale_price)}.` : "");
+  const z = nb?.housing?.zip, c = nb?.census;
+  const yoy = z && has(z.median_sale_price_yoy) ? `${z.median_sale_price_yoy >= 0 ? "Up" : "Down"} ${frac(Math.abs(z.median_sale_price_yoy))} year over year` : null;
+  const text = z
+    ? `ZIP ${z.geoid} market over the ${z.period_duration} days ending ${z.period_end}, plus the census picture of homes in this neighborhood.`
+    : "No recent ZIP-level market data for this address; census housing figures are shown where available.";
   return {
-    tool: "get_neighborhood", args: "sections: [housing]", title: "Housing market", text,
+    tool: "get_neighborhood", title: "Housing & market", text,
     facts: [
-      { label: "Median sale price", value: money(z.median_sale_price) },
-      { label: "Year over year", value: `${z.median_sale_price_yoy >= 0 ? "+" : "−"}${frac(Math.abs(z.median_sale_price_yoy))}` },
-      { label: "Median days on market", value: String(z.median_dom) },
-      { label: "Sold above list", value: frac(z.sold_above_list, 0) },
+      { label: "Median sale price (ZIP)", value: val(z?.median_sale_price, money), sub: yoy },
+      { label: "Price per sq ft (ZIP)", value: val(z?.median_ppsf, money) },
+      { label: "Median home value (census)", value: val(c?.median_home_price_owner_occupied, money) },
+      { label: "Median rent (census)", value: val(c?.median_rental_price, (v) => `${money(v)}/mo`) },
+      { label: "Owner-occupied homes", value: val(c?.owner_occupied_percent, (v) => pct(v)) },
+      { label: "Homes sold · for sale (ZIP)", value: z && has(z.homes_sold) ? `${z.homes_sold} sold · ${has(z.inventory) ? z.inventory : "n/a"} for sale` : NA },
+      { label: "Median days on market", value: val(z?.median_dom, (v) => `${v} days`) },
+      { label: "Sale price vs. asking", value: val(z?.avg_sale_to_list, (v) => `${frac(v)} of list`), sub: z && has(z.sold_above_list) ? `${frac(z.sold_above_list, 0)} sold over list` : null },
     ],
-    source: `Redfin market data, ${z.period_duration}-day window ending ${z.period_end}.`,
+    source: [z ? `Redfin market data, ZIP ${z.geoid}, ${z.period_duration}-day window ending ${z.period_end}.` : null, c ? `U.S. Census Bureau ACS 5-year (${c.vintage}), census tract.` : null].filter(Boolean).join(" "),
   };
 }
 
-const AMENITY_LABELS = { grocery: "Grocery", restaurant: "Restaurant", park: "Park", pharmacy: "Pharmacy", gym: "Gym", daycare: "Daycare", hospital: "Hospital" };
-const AMENITY_PLURAL = { grocery: "grocery stores", restaurant: "restaurants", park: "parks", pharmacy: "pharmacies", gym: "gyms", daycare: "daycares", hospital: "hospitals" };
-function amenitiesAnswer(nb, q) {
-  const a = nb.amenities;
-  if (!a) return { tool: "get_neighborhood", args: "sections: [amenities]", title: "Nearby", text: "No amenity data for this address.", facts: [] };
-  let keys = Object.keys(AMENITY_LABELS);
-  const asked = keys.filter((k) => new RegExp(k === "restaurant" ? "restaurant|food|eat|coffee" : k === "grocery" ? "grocer" : k === "gym" ? "gym|fitness" : k === "daycare" ? "daycare|preschool" : k, "i").test(q));
-  if (asked.length) keys = asked;
-  const near = keys.map((k) => a.nearest?.[k] && { k, n: a.nearest[k] }).filter(Boolean);
-  const text = near.slice(0, 4).map(({ k, n }) => `The nearest ${k === "grocery" ? "grocery store" : AMENITY_LABELS[k].toLowerCase()} is ${n.name}, ${mi(n.distance_miles)} away`).join(". ") + "." +
-    ` Within ${a.miles} miles there are ${keys.slice(0, 4).map((k) => `${(a.counts?.[k] ?? 0).toLocaleString("en-US")} ${AMENITY_PLURAL[k]}`).join(", ")}.`;
+// Mirrors the widget's What's Nearby list (places of worship left out on purpose).
+const AMENITY_ROWS = [["grocery", "Grocery", "grocery stores"], ["restaurant", "Restaurant", "restaurants"], ["park", "Park", "parks"], ["pharmacy", "Pharmacy", "pharmacies"], ["gym", "Gym", "gyms"], ["daycare", "Daycare", "daycares"], ["hospital", "Hospital", "hospitals"]];
+function amenitiesAnswer(nb) {
+  const a = nb?.amenities;
+  const text = a ? `The closest of each kind of everyday place, and how many are within ${a.miles} miles.` : "No nearby-places data for this address.";
   return {
-    tool: "get_neighborhood", args: "sections: [amenities]", title: "Nearby", text,
-    facts: near.slice(0, 4).map(({ k, n }) => ({ label: AMENITY_LABELS[k], value: `${n.name} · ${mi(n.distance_miles)}` })),
+    tool: "get_neighborhood", title: "What's nearby", text,
+    facts: AMENITY_ROWS.map(([k, l, pl]) => {
+      const n = a?.nearest?.[k];
+      return { label: `Nearest ${l.toLowerCase()}`, value: n ? `${n.name} · ${mi(n.distance_miles)}` : NA, sub: a ? `${(a.counts?.[k] ?? 0).toLocaleString("en-US")} ${pl} within ${a.miles} mi` : null };
+    }),
     source: "Overture Maps places, via Dream Neighborhood Data.",
   };
 }
 
+// The widget's Education & Employment screen (under Demographics).
 function peopleAnswer(nb) {
-  const c = nb.census;
-  if (!c) return { tool: "get_census", title: "Census profile", text: "No census profile for this address.", facts: [] };
-  const text = `In this census tract, the median household income is ${money(c.median_household_income)}, ${pct(c.bachelors_degree_or_higher)} of adults hold a bachelor's degree or higher, and ${pct(c.owner_occupied_percent)} of homes are owner-occupied. Median rent is ${money(c.median_rental_price)} a month.`;
+  const c = nb?.census;
   return {
-    tool: "get_census", title: "Census profile", text,
+    tool: "get_census", title: "Education & employment",
+    text: c ? "Education, work and income for the census tract around this home." : "No census profile for this address.",
     facts: [
-      { label: "Median household income", value: money(c.median_household_income) },
-      { label: "Bachelor's or higher", value: pct(c.bachelors_degree_or_higher) },
-      { label: "Owner-occupied", value: pct(c.owner_occupied_percent) },
-      { label: "Median rent", value: `${money(c.median_rental_price)}/mo` },
+      { label: "Bachelor's degree or higher", value: val(c?.bachelors_degree_or_higher, (v) => pct(v)) },
+      { label: "High school diploma or higher", value: val(c?.high_school_graduate_or_higher, (v) => pct(v)) },
+      { label: "Employed (labor force)", value: val(c?.percentage_employed, (v) => pct(v)) },
+      { label: "Median household income", value: val(c?.median_household_income, money) },
+      { label: "Per-person income", value: val(c?.per_capita_income, money) },
     ],
-    source: `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.`,
+    source: c ? `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.` : undefined,
   };
 }
 
+// The widget's City Information screen (under Demographics).
 function historyAnswer(h) {
-  const fact = (h.fun_facts || []).find((f) => !/^Nickname|Birthplace/i.test(f)) || (h.fun_facts || [])[0];
-  const text = `${firstSentences(h.history || h.summary, 2)}${fact ? ` Fun fact: ${fact}` : ""}`;
-  return { tool: "get_city_history", title: `History of ${h.place?.name ?? "the area"}`, text, facts: [], source: h.attribution };
+  const pl = h?.place || {};
+  const ff = h?.fun_facts || [];
+  const pick = (re) => { const f = ff.find((x) => re.test(x)); return f ? f.replace(re, "").replace(/\s*\(\d{4}\)/, "").replace(/\.$/, "").trim() : null; };
+  const founded = pick(/^(Founded|Incorporated|Established|Settled):\s*/i);
+  const nick = pick(/^Nickname\(s\):\s*/i);
+  return {
+    tool: "get_city_history", title: `City information${pl.name ? `: ${pl.name}` : ""}`,
+    text: firstSentences(h?.history || h?.summary, 2) || "No city history for this address.",
+    facts: [
+      { label: "City", value: pl.name ? `${pl.name}${pl.state ? `, ${pl.state}` : ""}` : NA },
+      { label: "County", value: pl.county || NA },
+      { label: "City population", value: has(pl.population) ? `${Number(pl.population).toLocaleString("en-US")}${pl.population_year ? ` (${pl.population_year})` : ""}` : NA },
+      { label: "Founded", value: founded || NA },
+      { label: "Nicknames", value: nick ? nick.split(/,\s*/).slice(0, 3).join(", ") : NA },
+      { label: "Major industries", value: (h?.industries || []).slice(0, 3).map((i) => i.industry).join(", ") || NA },
+    ],
+    source: h?.attribution,
+  };
 }
 
+// The widget's Map and Summary screen: one line from each tab.
 function overviewAnswer(nb) {
-  const s = schoolsAnswer(nb), m = marketAnswer(nb), r = riskAnswer(nb), a = amenitiesAnswer(nb, "grocery park");
-  const z = nb.housing?.zip;
-  const text = [
-    s.facts[0] ? `Nearest public school: ${s.facts[0].label} (${s.facts[0].value}).` : "",
-    z ? `ZIP ${z.geoid} median sale price ${money(z.median_sale_price)}, ${z.median_dom} days on market.` : "",
-    nb.climate?.tract ? `FEMA overall risk: ${nb.climate.tract.risk_rating}.` : "",
-    a.facts.length ? `Closest grocery: ${a.facts[0].value}.` : "",
-  ].filter(Boolean).join(" ");
-  return { tool: "get_neighborhood", title: "Neighborhood snapshot", text: text + " Ask about schools, safety, flood or fire risk, prices, parks or history for more.", facts: [], source: "Dream Neighborhood Data (Census ACS, FEMA NRI, Redfin, NCES, Overture Maps)." };
+  const list = nb?.schools?.nearby || [];
+  const s = list.find((x) => !x.is_private);
+  const z = nb?.housing?.zip, t = nb?.crime?.tract || nb?.crime?.place?.estimate, c = nb?.climate?.tract, g = nb?.amenities?.nearest?.grocery, loc = nb?.location;
+  return {
+    tool: "get_neighborhood", title: "Overview",
+    text: "A one-line read on each part of the neighborhood. Tap a topic below for the full briefing.",
+    facts: [
+      { label: "Location", value: loc?.place?.name ? `${loc.place.name}${loc.county?.name ? `, ${String(loc.county.name).split(/[;,]/)[0]} County` : ""}` : NA, sub: loc?.zcta?.geoid ? `ZIP ${loc.zcta.geoid}` : null },
+      { label: "School district", value: nb?.schools?.district?.name || NA },
+      { label: "Closest public school", value: s ? `${s.name} · ${mi(s.distance_miles)}` : NA },
+      { label: "Median sale price (ZIP)", value: val(z?.median_sale_price, money), sub: z && has(z.median_dom) ? `${z.median_dom} days on market` : null },
+      { label: "Crime grade (violent · property)", value: t?.violent_grade ? `${t.violent_grade} · ${t.property_grade}` : NA },
+      { label: "Overall FEMA risk", value: c?.risk_rating || NA },
+      { label: "Nearest grocery", value: g ? `${g.name} · ${mi(g.distance_miles)}` : NA },
+    ],
+    source: "Dream Neighborhood Data (NCES, Redfin, FBI crime estimates, FEMA NRI, Overture Maps).",
+  };
 }
 
 function shortName(p) { return p.address; }
@@ -297,14 +358,18 @@ function similarAnswer(sim, addrStreet) {
   if (!places.length) return { tool: "similar_neighborhoods", title: "Similar neighborhoods", text: "Dream Neighborhood Data didn't find close matches for this neighborhood nearby.", facts: [] };
   const a = sim.anchor?.location;
   const metro = sim.anchor?.location?.cbsa?.name;
-  const facts = places.map((p) => {
+  // Standard rows: always "Most similar", "2nd", "3rd", so two homes line up.
+  const RANKS = ["Most similar", "2nd most similar", "3rd most similar"];
+  const facts = RANKS.map((label, i) => {
+    const p = places[i];
+    if (!p) return { label, value: NA };
     const d = milesBetween(a, p.location);
     const f = p.features || {};
     const bits = [f.median_sale_price != null ? `${money(f.median_sale_price)} median sale (ZIP)` : f.median_home_value != null ? `${money(f.median_home_value)} median value` : null,
       f.violent_crime_per_1k != null ? `${num1(f.violent_crime_per_1k)} violent crimes per 1k` : null].filter(Boolean);
-    return { label: tractLabel(p.location), value: d != null ? `${mi(d)} away` : "Nearby", sub: bits.join(" · ") || null };
+    return { label, value: `${tractLabel(p.location)}${d != null ? ` · ${mi(d)} away` : ""}`, sub: bits.join(" · ") || null };
   });
-  const text = `The ${places.length} neighborhoods most like the one around ${addrStreet}${metro ? ` in the ${String(metro).split(/[;,]/)[0]} area` : ""} are ${listJoin(facts.map((f) => `${f.label}${f.value !== "Nearby" ? ` (${f.value})` : ""}`))}. ${SIMILAR_NOTE}`;
+  const text = `The neighborhoods most like this one${metro ? ` in the ${String(metro).split(/[;,]/)[0]} area` : ""}, closest match first. ${SIMILAR_NOTE}`;
   return { tool: "similar_neighborhoods", title: "Similar neighborhoods", text, facts, source: "Dream Neighborhood Data tract features (Census ACS, Redfin, NCES, Overture Maps, FEMA NRI, crime estimates)." };
 }
 
@@ -317,7 +382,8 @@ function compareAnswer(sim, addrStreet) {
     const d = milesBetween(a, p.location);
     return { head: `${tractLabel(p.location)}${d != null ? `, ${mi(d)} away` : ""}`, f: p.features };
   })];
-  const rows = FEATURE_ROWS.filter(([, fn]) => cols.some((c) => fn(c.f) !== "n/a"));
+  // Every row, every time (n/a where missing), so two homes' tables line up.
+  const rows = FEATURE_ROWS;
   return {
     tool: "compare_neighborhoods", title: "Neighborhoods, side by side",
     text: `Here's the neighborhood around ${addrStreet} next to the ${places.length} most similar nearby neighborhoods. ${SIMILAR_NOTE}`,
@@ -433,8 +499,11 @@ async function handle(req, context) {
   }
   const address = fullAddress(p);
 
-  const isReligiousSchool = RELIGIOUS_SCHOOL.test(q);
-  const isDistrictCompare = /school|district/i.test(q) && COMPARE.test(q) && !isReligiousSchool;
+  // A chip names its briefing outright, so the same chip always returns the
+  // same standard briefing, whatever words its question uses.
+  const chipTopic = BRIEFINGS.includes(body?.topic) ? body.topic : null;
+  const isReligiousSchool = !chipTopic && RELIGIOUS_SCHOOL.test(q);
+  const isDistrictCompare = !chipTopic && /school|district/i.test(q) && COMPARE.test(q) && !isReligiousSchool;
 
   if (isDistrictCompare || isReligiousSchool) {
     try {
@@ -455,7 +524,7 @@ async function handle(req, context) {
     }
   }
 
-  if (PROTECTED_Q.test(q) || DEMOGRAPHIC_Q.test(q)) {
+  if (!chipTopic && (PROTECTED_Q.test(q) || DEMOGRAPHIC_Q.test(q))) {
     return json({
       address, compliant: true, topics: [],
       answers: [{
@@ -466,7 +535,7 @@ async function handle(req, context) {
     });
   }
 
-  const topics = route(q);
+  const topics = chipTopic ? [chipTopic] : route(q);
   try {
     const needsNb = topics.some((t) => !["history", "similar", "compare"].includes(t));
     const needsSim = topics.includes("similar") || topics.includes("compare");
@@ -482,7 +551,7 @@ async function handle(req, context) {
         case "safety": return safetyAnswer(nb);
         case "risk": return riskAnswer(nb, q);
         case "market": return marketAnswer(nb);
-        case "amenities": return amenitiesAnswer(nb, q);
+        case "amenities": return amenitiesAnswer(nb);
         case "people": return peopleAnswer(nb);
         case "history": return historyAnswer(hist);
         case "commute": return commuteNote(nb);

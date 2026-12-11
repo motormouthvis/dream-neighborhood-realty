@@ -102,11 +102,17 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // demographic, and nothing the Ask function redirected for Fair Housing.
   const COOKIE = "dn_ask_topics";
   const COOKIE_MAX = 1000; // bytes, encoded
-  const TOPIC_IDS = ["schools", "safety", "risk", "market", "amenities", "commute", "history", "similar", "compare"];
-  const DEFAULT_TOPICS = ["schools", "safety", "risk", "similar"];
+  // Chip priority follows the Dream Neighborhood widget's own tab strip:
+  // Map and Summary, Demographics (Education & Employment, Crime, City
+  // Information), Schools, Housing & Market Trends, Commutes, Walk & Bike,
+  // What's Nearby. Widget screens with no Dream Neighborhood Data behind them
+  // (Population & Age, Politics, Commutes, Walk & Bike) have no chip. Topics
+  // the widget doesn't have (hazard risk, similar, compare) come after it.
+  const TOPIC_IDS = ["overview", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+  const CHIPS_SHOWN = 6; // the rest sit behind "More"
   // Same keyword categories as /api/ask, used only when the server doesn't say.
   const TOPIC_RE = {
-    commute: /commut|drive time|traffic|transit|bus line|train|get to work/i,
+    people: /income|earn|educat|degree|college|employ|jobs?\b/i,
     schools: /school|elementary|kindergarten|education|teacher|district/i,
     safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
     risk: /flood|fire|wildfire|climate|risk|hazard|heat|storm|wind|insurance|natural disaster/i,
@@ -219,44 +225,49 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     statusEl.className = "status" + (err ? " err" : "");
   }
 
-  // ---------- question chips, worded for this listing ----------
-  const ABBR = { street: "St", avenue: "Ave", drive: "Dr", road: "Rd", boulevard: "Blvd", lane: "Ln", court: "Ct", place: "Pl", parkway: "Pkwy", terrace: "Ter", circle: "Cir", highway: "Hwy" };
-  function shortStreet(street) {
-    const w = street.trim().split(/\s+/);
-    if (w.length > 2 && /^(n|s|e|w|ne|nw|se|sw|north|south|east|west|northeast|northwest|southeast|southwest)\.?$/i.test(w[w.length - 1])) w.pop();
-    const last = w[w.length - 1];
-    if (last && ABBR[last.toLowerCase()]) w[w.length - 1] = ABBR[last.toLowerCase()];
-    return w.join(" ");
-  }
-  let street = "", short = "";
-  function chipFor(id) {
-    const s = short, full = street;
-    return {
-      schools: [`Schools near ${s}`, `What schools are near ${full}?`],
-      safety: [`Crime around ${s}`, `How safe is the area around ${full}? What's the crime like?`],
-      risk: [`Flood and fire risk at ${s}`, `What's the flood and fire risk at ${full}?`],
-      market: [`Home prices near ${s}`, `What are home prices and the market like near ${full}?`],
-      amenities: [`Groceries and parks near ${s}`, `What groceries, parks and restaurants are near ${full}?`],
-      commute: [`Commute from ${s}`, `What are commute times like from ${full}?`],
-      history: [`History of the area around ${s}`, `What's the history of the area around ${full}?`],
-      similar: [`Neighborhoods like ${s}`, `What neighborhoods are similar to the one around ${full}?`],
-      compare: [`Compare ${s} with similar areas`, `Compare the neighborhood around ${full} side by side with similar neighborhoods.`],
-    }[id];
+  // ---------- question chips: same words on every listing, no address ----------
+  // [label, question]. Each chip asks /api/ask for its briefing by name, so a
+  // buyer gets the same standard set of facts for every home they look at.
+  const CHIP = {
+    overview: ["Overview", "What's the overview of this neighborhood?"],
+    people: ["Education & employment", "What are education and jobs like here?"],
+    safety: ["Crime", "What's crime like here?"],
+    history: ["City information", "Tell me about this city."],
+    schools: ["Schools", "What are the schools like?"],
+    market: ["Housing & market", "What's the housing market like?"],
+    amenities: ["What's nearby", "What's nearby?"],
+    risk: ["Flood & fire risk", "What's the flood and fire risk?"],
+    similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
+    compare: ["Compare neighborhoods", "Compare this neighborhood side by side with similar ones."],
+  };
+  let showAll = false;
+  function chipOrder() {
+    const { t } = readTopics();
+    const rank = (k) => TOPIC_IDS.indexOf(k);
+    const asked = Object.keys(t).sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
+    return { asked, order: asked.concat(TOPIC_IDS.filter((k) => !asked.includes(k))) };
   }
   function renderChips() {
     chips.textContent = "";
-    const { t } = readTopics();
-    const asked = Object.keys(t).sort((a, b) => t[b] - t[a] || TOPIC_IDS.indexOf(a) - TOPIC_IDS.indexOf(b));
-    const order = asked.concat(DEFAULT_TOPICS.filter((k) => !asked.includes(k))).slice(0, 4);
+    const { asked, order } = chipOrder();
+    const shown = showAll ? order : order.slice(0, CHIPS_SHOWN);
     chips.setAttribute("data-order", order.join(","));
-    for (const id of order) {
-      const [label, q] = chipFor(id);
+    for (const id of shown) {
+      const [label, q] = CHIP[id];
       const c = h("button", "chip", label);
       c.type = "button";
       c.setAttribute("data-topic", id);
       c.disabled = busy;
-      c.addEventListener("click", () => ask(q));
+      c.addEventListener("click", () => ask(q, id));
       chips.appendChild(c);
+    }
+    if (order.length > CHIPS_SHOWN) {
+      const more = h("button", "clear", showAll ? "fewer" : "more");
+      more.type = "button";
+      more.setAttribute("data-more", "");
+      more.setAttribute("aria-expanded", String(showAll));
+      more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
+      chips.appendChild(more);
     }
     if (asked.length) {
       const clr = h("button", "clear", "clear");
@@ -277,8 +288,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     const b = h("b", "", a);
     addrEl.append("Asking about ", b, how === "manual" ? " (set by the site)" : "");
     input.disabled = false;
-    street = a.split(",")[0].trim();
-    short = shortStreet(street);
     renderChips();
   }
   input.disabled = true;
@@ -362,7 +371,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     chips.querySelectorAll(".chip").forEach((c) => { c.disabled = b; });
   }
 
-  async function ask(q) {
+  async function ask(q, topic) {
     q = (q || "").trim();
     if (!q || busy || !ready) return;
     setBusy(true);
@@ -385,7 +394,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       const r = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: q, address }),
+        body: JSON.stringify(topic ? { question: q, address, topic } : { question: q, address }),
       });
       const j = await r.json().catch(() => ({}));
       pending.remove();
@@ -394,7 +403,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       } else {
         j.answers.forEach((a) => renderAnswer(col, a));
         if (!j.compliant) {
-          const topics = Array.isArray(j.topics)
+          const topics = topic ? [topic] : Array.isArray(j.topics)
             ? j.topics.filter((t) => TOPIC_IDS.includes(t))
             : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
           remember(q, topics);
