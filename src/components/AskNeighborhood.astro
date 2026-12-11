@@ -187,8 +187,9 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const entries: Entry[] = [];
     let cur = -1;
 
-    const chipClass = "rounded-full border border-ink/15 bg-white px-4 py-2.5 text-[15px] font-medium text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
-    const chipActive = "border-forest bg-forest text-white hover:text-white";
+    const chipBase = "rounded-full border px-4 py-2.5 text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
+    const chipIdle = chipBase + " border-ink/15 bg-white text-ink-soft hover:border-forest hover:text-forest";
+    const chipOn = chipBase + " border-forest bg-forest text-white";
     const linkClass = "px-1 py-2 text-sm text-muted underline underline-offset-2 hover:text-forest";
 
     function setStatus(msg: string) { statusEl.hidden = !msg; statusEl.textContent = msg || ""; }
@@ -207,7 +208,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       const activeTopic = entries[cur] ? entries[cur].topic : null;
       for (const tid of shown) {
         const [label, q] = CHIP[tid];
-        const c = el("button", chipClass + (activeTopic === tid ? " " + chipActive : ""), label) as HTMLButtonElement;
+        const c = el("button", activeTopic === tid ? chipOn : chipIdle, label) as HTMLButtonElement;
         c.type = "button";
         c.setAttribute("data-topic", tid);
         c.setAttribute("aria-pressed", String(activeTopic === tid));
