@@ -1,360 +1,361 @@
 ---
-// Conversational replacement for the neighborhood widget.
+// "Ask Dream Neighborhood": a simple homebuyer screen. Pick a home (or, on a
+// listing page, it is locked to that home), tap a topic chip or type a
+// question, and read one clear briefing at a time.
 // Questions go to /api/ask (a Netlify Function) which calls Dream Neighborhood
-// Data server-side, the same tools an AI assistant uses over MCP.
+// Data server-side. The API key never reaches the browser.
 import Icon from "./Icon.astro";
 import { properties, fullAddress } from "../data/properties.js";
 
 const {
-  listing = null, // slug to lock the box to one listing
-  // {addr} is swapped for the selected listing's street address.
-  prompts = [
-    { tag: "First-time buyer", q: "I'm a first-time buyer. Compare the school districts for {addr}, 6947 Oporto Drive and 1117 Ridgeley Drive side by side." },
-    { tag: "Relocating family", q: "We're relocating as a family. What's the flood risk at {addr}, and what are commute times like?" },
-    { tag: "Homebuyer", q: "What are the three best Catholic schools near {addr}? Show them side by side." },
-  ],
-  variant = "full", // "full" | "inline"
-  placeholder = "Ask about this home or neighborhood…",
-  heading = "Ask about this neighborhood",
+  listing = null, // slug: lock the card to one listing (no address selector)
+  defaultListing = null, // slug: preselected home when the selector is shown
+  heading = "Ask about any neighborhood",
+  subheading = "Pick a home, tap a topic, or ask a question in your own words.",
 } = Astro.props;
 
-const choices = properties.map((p) => ({ slug: p.slug, label: `${p.address} · ${p.neighborhood}`, address: fullAddress(p) }));
-const current = choices.find((c) => c.slug === listing) || choices.find((c) => c.slug === "2436-lake-view-ave") || choices[0];
+const choices = properties.map((p) => ({ slug: p.slug, street: p.address, label: `${p.address} · ${p.neighborhood}, ${p.city}`, address: fullAddress(p) }));
+const current = choices.find((c) => c.slug === (listing || defaultListing)) || choices.find((c) => c.slug === "2436-lake-view-ave") || choices[0];
+const locked = !!listing;
 const id = `ask-${Math.random().toString(36).slice(2, 8)}`;
-const dark = variant === "inline";
+const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
 ---
 <section
-  class:list={[
-    "ask-nb min-w-0 overflow-hidden rounded-[1.75rem]",
-    dark ? "bg-ink text-paper" : "border border-ink/8 bg-white shadow-card",
-  ]}
+  class="ask-nb mx-auto w-full min-w-0 max-w-3xl overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white shadow-card"
   data-ask
   data-listing={current.slug}
+  data-streets={JSON.stringify(streets)}
   aria-labelledby={`${id}-h`}
 >
-  <div class:list={["flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6", dark ? "" : ""]}>
-    <div class="min-w-0">
-      <span class:list={["eyebrow", dark ? "text-forest-light" : ""]}><Icon name="sparkle" class="h-4 w-4" /> Dream Neighborhood Data · MCP</span>
-      <h2 id={`${id}-h`} class:list={["mt-2 font-display text-2xl", dark ? "text-white" : "text-ink"]}>{heading}</h2>
-    </div>
-    <label class:list={["flex cursor-pointer items-center gap-2 text-xs font-medium", dark ? "text-paper/70" : "text-muted"]}>
-      <input type="checkbox" data-speak class="h-4 w-4 accent-[#3b5550]" />
-      Read answers aloud
-    </label>
+  <div class="px-5 pb-2 pt-7 text-center sm:px-10 sm:pt-10">
+    <h2 id={`${id}-h`} class="font-display text-[1.75rem] leading-tight text-ink sm:text-4xl">{heading}</h2>
+    <p class="mx-auto mt-2 max-w-md text-base text-ink-soft">{subheading}</p>
   </div>
 
-  {listing ? (
-    <p class:list={["px-5 pt-2 text-sm sm:px-7", dark ? "text-paper/70" : "text-muted"]}>
-      <Icon name="pin" class="mr-1 inline h-4 w-4 align-[-2px] text-forest-light" />{current.address}
-    </p>
-  ) : (
-    <div class="px-5 pt-3 sm:px-7">
-      <label for={`${id}-sel`} class="text-xs font-semibold uppercase tracking-wider text-muted">Listing</label>
-      <select id={`${id}-sel`} data-select class="mt-1 w-full rounded-xl border border-ink/12 bg-cream px-3 py-2.5 text-sm text-ink outline-none focus:border-forest sm:w-auto">
-        {choices.map((c) => <option value={c.slug} selected={c.slug === current.slug}>{c.label}</option>)}
-      </select>
-    </div>
-  )}
-
-  <div
-    data-log
-    class:list={["mt-4 max-h-[34rem] min-h-[9rem] space-y-4 overflow-y-auto px-5 py-4 sm:px-7", dark ? "bg-white/[0.04]" : "bg-cream/60"]}
-    aria-live="polite"
-  >
-    <div class="flex gap-3">
-      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest text-white"><Icon name="home" class="h-4 w-4" /></span>
-      <p class:list={["rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed", dark ? "bg-white/10 text-paper" : "bg-white text-ink-soft shadow-soft"]}>
-        Hi! Ask me anything about the neighborhood around <strong class:list={[dark ? "text-white" : "text-ink"]} data-addr>{current.address.split(",")[0]}</strong>, in your own words. Type it, or tap Talk and just say it.
+  <div class="space-y-5 px-5 pb-7 pt-5 sm:px-10 sm:pb-10">
+    {locked ? (
+      <p class="flex items-center justify-center gap-2 text-sm text-ink-soft">
+        <Icon name="pin" class="h-4 w-4 text-forest" />
+        <span>Asking about <strong class="font-semibold text-ink">{current.address}</strong></span>
       </p>
-    </div>
-  </div>
-
-  <div class="px-5 pt-4 sm:px-7" data-prompts>
-    <p class:list={["mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]", dark ? "text-paper/55" : "text-muted"]}>
-      <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-      Try one, or tap Talk and say it
-    </p>
-    <div class:list={["grid gap-2", dark ? "sm:grid-cols-3" : ""]}>
-      {prompts.map((x) => (
-        <button type="button" data-prompt={x.q} class:list={["group flex flex-col gap-1 rounded-2xl border px-3.5 py-3 text-left transition-colors", dark ? "border-white/15 hover:border-forest-light hover:bg-white/5" : "border-ink/12 bg-white hover:border-forest"]}>
-          <span class:list={["flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.14em]", dark ? "text-forest-light" : "text-forest"]}>
-            {x.tag}
-            <span class:list={["inline-flex items-center gap-1.5 text-[10px] font-semibold normal-case tracking-normal", dark ? "text-paper/60" : "text-muted"]}>
-              <span class:list={["grid h-5 w-5 place-items-center rounded-full text-white", dark ? "bg-gold" : "bg-ink"]}><svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></span>
-              Type or talk
-            </span>
-          </span>
-          <span data-prompt-text class:list={["text-[13px] leading-snug", dark ? "text-paper/90" : "text-ink-soft"]}>{x.q.replace("{addr}", current.address.split(",")[0])}</span>
-        </button>
-      ))}
-    </div>
-  </div>
-
-  <div class="px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
-    <div class="flex items-center gap-3 sm:gap-4">
-      <form data-form class:list={["ask-field flex min-w-0 flex-1 items-center gap-1 rounded-full border py-1.5 pl-5 pr-1.5 transition-colors", dark ? "border-white/15 bg-white/10 focus-within:border-forest-light" : "border-ink/12 bg-cream focus-within:border-forest"]}>
-        <label for={`${id}-q`} class="sr-only">Your question</label>
-        <input
-          id={`${id}-q`}
-          data-input
-          type="text"
-          maxlength="300"
-          autocomplete="off"
-          placeholder={placeholder}
-          class:list={["min-w-0 flex-1 bg-transparent py-2 text-sm outline-none", dark ? "text-white placeholder:text-paper/45" : "text-ink placeholder:text-muted"]}
-        />
-        <button type="submit" aria-label="Send question" title="Send" class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest text-white transition-colors hover:bg-forest-dark">
-          <Icon name="arrow" class="h-4 w-4" />
-        </button>
-      </form>
-
-      <div class="flex shrink-0 flex-col items-center gap-1">
-        <button
-          type="button"
-          data-mic
-          aria-label="Talk: ask your question out loud"
-          aria-pressed="false"
-          title="Talk: tap and ask out loud"
-          class:list={["voice-btn relative grid h-14 w-14 place-items-center rounded-full text-white shadow-soft transition-transform hover:scale-105", dark ? "bg-gold" : "bg-ink"]}
-        >
-          <span class="voice-ring pointer-events-none absolute inset-0 rounded-full" aria-hidden="true"></span>
-          <svg viewBox="0 0 24 24" class="relative h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
-        </button>
-        <span data-mic-label class:list={["text-[11px] font-semibold tracking-wide", dark ? "text-paper/80" : "text-ink-soft"]}>Talk</span>
+    ) : (
+      <div>
+        <label for={`${id}-sel`} class="mb-1.5 block text-sm font-semibold text-ink">Which home?</label>
+        <div class="relative">
+          <select id={`${id}-sel`} data-select class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
+            {choices.map((c) => <option value={c.slug} selected={c.slug === current.slug}>{c.label}</option>)}
+          </select>
+          <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
       </div>
+    )}
+
+    <form data-form class="flex items-center gap-1 rounded-full border border-ink/15 bg-cream py-1.5 pl-5 pr-1.5 transition-colors focus-within:border-forest">
+      <label for={`${id}-q`} class="sr-only">Your question</label>
+      <input
+        id={`${id}-q`}
+        data-input
+        type="text"
+        maxlength="300"
+        autocomplete="off"
+        placeholder="Ask anything about this home or neighborhood…"
+        class="min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink outline-none placeholder:text-muted"
+      />
+      <button type="submit" data-send aria-label="Ask" title="Ask" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-forest text-white transition-colors hover:bg-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-50">
+        <Icon name="arrow" class="h-5 w-5" />
+      </button>
+    </form>
+
+    <div>
+      <p class="mb-2.5 text-center text-sm text-muted">Or tap a topic</p>
+      <div data-chips class="flex flex-wrap items-center justify-center gap-2.5"></div>
     </div>
 
-    <p data-hint class:list={["mt-2 flex items-center gap-1.5 pl-5 text-[11px]", dark ? "text-paper/45" : "text-muted"]} aria-live="polite">
-      <span data-hint-idle>Type or talk. Tap <strong class="font-semibold">Talk</strong> to ask out loud, and the answer appears right here.</span>
-      <span data-listening hidden class="flex items-center gap-1.5 font-semibold text-[#d0675c]" role="status">
-        <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-[#d0675c]"></span>Listening… ask your question, then pause. Tap again to stop.
-      </span>
-    </p>
+    <p data-status hidden class="text-center text-sm text-[#a2453b]"></p>
+
+    <div data-panel hidden class="overflow-hidden rounded-2xl border border-ink/10 bg-paper">
+      <div class="flex items-center justify-between gap-2 border-b border-ink/8 bg-white px-3 py-2.5">
+        <button type="button" data-prev aria-label="Previous answer" title="Previous answer" class="grid h-10 w-10 place-items-center rounded-full border border-ink/15 bg-white text-forest transition-colors hover:border-forest disabled:cursor-default disabled:opacity-30 disabled:hover:border-ink/15">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <span data-count aria-live="polite" class="text-sm font-semibold tabular-nums text-ink-soft"></span>
+        <button type="button" data-next aria-label="Next answer" title="Next answer" class="grid h-10 w-10 place-items-center rounded-full border border-ink/15 bg-white text-forest transition-colors hover:border-forest disabled:cursor-default disabled:opacity-30 disabled:hover:border-ink/15">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div data-view tabindex="0" aria-live="polite" class="max-h-[40rem] overflow-y-auto overscroll-contain p-4 sm:p-5"></div>
+    </div>
   </div>
-
-  <p class:list={["border-t px-5 py-3 text-[11px] leading-relaxed sm:px-7", dark ? "border-white/10 text-paper/50" : "border-ink/8 text-muted"]}>
-    Live answers from Dream Neighborhood Data. On this demo site your question is routed to the matching data tools and the response is formatted for you; in an AI assistant connected over MCP, the AI picks the tools itself.
-  </p>
 </section>
-
-<style>
-  .ask-nb [data-log]::-webkit-scrollbar { width: 6px; }
-  .ask-nb [data-log]::-webkit-scrollbar-thumb { background: rgba(92, 122, 114, 0.35); border-radius: 9999px; }
-  .ask-nb .dot { animation: askdot 1.2s infinite ease-in-out; }
-  .ask-nb .dot:nth-child(2) { animation-delay: 0.15s; }
-  .ask-nb .dot:nth-child(3) { animation-delay: 0.3s; }
-  @keyframes askdot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
-  .ask-nb .voice-btn.listening { background: #c0574b; transform: scale(1.04); }
-  .ask-nb .voice-btn.listening .voice-ring { animation: voicering 1.4s ease-out infinite; box-shadow: 0 0 0 0 rgba(208, 103, 92, 0.55); }
-  .ask-nb .voice-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-  .ask-nb .voice-btn:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-  @keyframes voicering { 0% { box-shadow: 0 0 0 0 rgba(208, 103, 92, 0.55); } 100% { box-shadow: 0 0 0 16px rgba(208, 103, 92, 0); } }
-</style>
 
 <script>
   type Fact = { label: string; value: string; sub?: string | null };
-  type Table = { rows: string[]; cols: { head: string; cells: string[] }[] };
-  type Answer = { tool: string | null; args?: string; title: string; text: string; facts: Fact[]; source?: string; table?: Table | null };
+  type Answer = { title: string; text: string; facts?: Fact[]; table?: { cols: { head: string; cells: string[] }[]; rows: string[] }; source?: string };
+  type Entry = { el: HTMLElement; slug: string; topic: string | null; q: string };
 
-  const el = (tag: string, cls = "", text?: string) => {
+  const COOKIE = "dn_ask_topics";
+  const COOKIE_MAX = 1000;
+  // Chip priority follows the Dream Neighborhood widget's own tab order.
+  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+  const CHIPS_SHOWN = 6;
+  const CHIP: Record<string, [string, string]> = {
+    summary: ["Summary", "Give me a summary of this neighborhood."],
+    people: ["Education & employment", "What are education and jobs like here?"],
+    safety: ["Crime", "What's crime like here?"],
+    history: ["City information", "Tell me about this city."],
+    schools: ["Schools", "What are the schools like?"],
+    market: ["Housing & market", "What's the housing market like?"],
+    amenities: ["What's nearby", "What's nearby?"],
+    risk: ["Flood & fire risk", "What's the flood and fire risk?"],
+    similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
+    compare: ["Compare neighborhoods", "Compare this neighborhood side by side with similar ones."],
+  };
+  const TOPIC_RE: Record<string, RegExp> = {
+    summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
+    people: /income|earn|educat|degree|college|employ|jobs?\b/i,
+    schools: /school|elementary|kindergarten|education|teacher|district/i,
+    safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
+    risk: /flood|fire|wildfire|climate|risk|hazard|heat|storm|wind|insurance|natural disaster/i,
+    market: /price|market|sell|sold|value|worth|days on market|inventory|bidding|over asking|list price/i,
+    amenities: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i,
+    history: /history|historic|founded|famous|notable|fun fact|story|past/i,
+    similar: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable/i,
+    compare: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i,
+  };
+  const SENSITIVE = /\b(race|racial|ethnic\w*|white|black|african|asian|hispanic|latin[oax]|jewish|muslim|religio\w*|church|mosque|synagogue|immigra\w*|national origin|nationality|language|gender|male|female|men|women|gay|lgbt\w*|elderly|retirees|families|kids|children|disab\w*|demograph\w*|who lives|diversity|diverse|people)\b/i;
+
+  function readTopics(): { t: Record<string, number>; q: string[] } {
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)dn_ask_topics=([^;]*)/);
+      if (!m) return { t: {}, q: [] };
+      const o = JSON.parse(decodeURIComponent(m[1]));
+      const t: Record<string, number> = {};
+      if (o && o.t && Number.isFinite(o.t.overview) && !Number.isFinite(o.t.summary)) o.t.summary = o.t.overview;
+      for (const k of TOPIC_IDS) if (o && o.t && Number.isFinite(o.t[k]) && o.t[k] > 0) t[k] = Math.min(999, Math.floor(o.t[k]));
+      const q = Array.isArray(o && o.q) ? o.q.filter((x: unknown) => typeof x === "string").slice(-3) : [];
+      return { t, q };
+    } catch {
+      return { t: {}, q: [] };
+    }
+  }
+  function writeTopics(data: { t: Record<string, number>; q: string[] }) {
+    const attrs = "; Max-Age=" + 180 * 24 * 3600 + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    const o = { v: 1, t: data.t, q: data.q.slice(-3) };
+    let val = encodeURIComponent(JSON.stringify(o));
+    while (val.length > COOKIE_MAX && o.q.length) { o.q.shift(); val = encodeURIComponent(JSON.stringify(o)); }
+    if (val.length > COOKIE_MAX) return;
+    try { document.cookie = COOKIE + "=" + val + attrs; } catch {}
+  }
+  function clearTopics() {
+    const attrs = "; Max-Age=0; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    try { document.cookie = COOKIE + "=" + attrs; } catch {}
+  }
+  function remember(question: string, topics: string[]) {
+    if (!topics.length || SENSITIVE.test(question)) return;
+    const data = readTopics();
+    topics.forEach((k) => { data.t[k] = (data.t[k] || 0) + 1; });
+    const qq = question.replace(/\s+/g, " ").trim().slice(0, 80);
+    data.q = data.q.filter((x) => x !== qq).concat(qq).slice(-3);
+    writeTopics(data);
+  }
+
+  function el(tag: string, cls = "", text?: string) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
-  };
+  }
 
   document.querySelectorAll<HTMLElement>("[data-ask]").forEach((root) => {
-    const dark = root.classList.contains("bg-ink");
-    const log = root.querySelector<HTMLElement>("[data-log]")!;
-    const form = root.querySelector<HTMLFormElement>("[data-form]")!;
-    const input = root.querySelector<HTMLInputElement>("[data-input]")!;
-    const mic = root.querySelector<HTMLButtonElement>("[data-mic]")!;
-    const speak = root.querySelector<HTMLInputElement>("[data-speak]")!;
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
     const select = root.querySelector<HTMLSelectElement>("[data-select]");
-    const addrEl = root.querySelector<HTMLElement>("[data-addr]");
-    const status = root.querySelector<HTMLElement>("[data-listening]")!;
-    const hintIdle = root.querySelector<HTMLElement>("[data-hint-idle]")!;
-    const micLabel = root.querySelector<HTMLElement>("[data-mic-label]")!;
-    // Shorter placeholder on narrow phones so it isn't cut off.
-    if (window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
-    const idlePlaceholder = input.placeholder;
-    let listing = root.dataset.listing || "";
+    const form = $<HTMLFormElement>("[data-form]");
+    const input = $<HTMLInputElement>("[data-input]");
+    const send = $<HTMLButtonElement>("[data-send]");
+    const chipsEl = $("[data-chips]");
+    const statusEl = $("[data-status]");
+    const panel = $("[data-panel]");
+    const view = $("[data-view]");
+    const prevBtn = $<HTMLButtonElement>("[data-prev]");
+    const nextBtn = $<HTMLButtonElement>("[data-next]");
+    const countEl = $("[data-count]");
+    const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
+
+    let slug = root.dataset.listing || "";
     let busy = false;
+    let showAll = false;
+    const entries: Entry[] = [];
+    let cur = -1;
 
-    if (!("speechSynthesis" in window)) speak.closest("label")?.classList.add("hidden");
+    const chipClass = "rounded-full border border-ink/15 bg-white px-4 py-2.5 text-[15px] font-medium text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
+    const chipActive = "border-forest bg-forest text-white hover:text-white";
+    const linkClass = "px-1 py-2 text-sm text-muted underline underline-offset-2 hover:text-forest";
 
-    const promptBtns = root.querySelectorAll<HTMLButtonElement>("[data-prompt]");
-    const fillPrompts = (street: string) => promptBtns.forEach((b) => {
-      const t = (b.dataset.prompt || "").replace("{addr}", street);
-      b.dataset.q = t;
-      const span = b.querySelector("[data-prompt-text]");
-      if (span) span.textContent = t;
-    });
-    fillPrompts(addrEl?.textContent || "");
+    function setStatus(msg: string) { statusEl.hidden = !msg; statusEl.textContent = msg || ""; }
 
-    select?.addEventListener("change", () => {
-      listing = select.value;
-      const label = select.options[select.selectedIndex].text.split(" · ")[0];
-      if (addrEl) addrEl.textContent = label;
-      fillPrompts(label);
-      addSystem(`Switched to ${label}.`);
-    });
-
-    const scroll = () => (log.scrollTop = log.scrollHeight);
-    const bubbleBase = dark ? "bg-white/10 text-paper" : "bg-white text-ink-soft shadow-soft";
-
-    function addSystem(t: string) {
-      log.appendChild(el("p", `text-center text-xs ${dark ? "text-paper/45" : "text-muted"}`, t));
-      scroll();
+    function chipOrder() {
+      const { t } = readTopics();
+      const rank = (k: string) => TOPIC_IDS.indexOf(k);
+      const asked = Object.keys(t).sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
+      return { asked, order: asked.concat(TOPIC_IDS.filter((k) => !asked.includes(k))) };
     }
-    function addUser(t: string) {
-      const row = el("div", "flex justify-end");
-      row.appendChild(el("p", "max-w-[85%] rounded-2xl rounded-tr-sm bg-forest px-4 py-3 text-sm text-white", t));
-      log.appendChild(row);
-      scroll();
-    }
-    function addBot() {
-      const row = el("div", "flex gap-3");
-      const av = el("span", "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest text-white text-xs font-bold", "DN");
-      const col = el("div", "min-w-0 flex-1 space-y-2");
-      const pending = el("div", `inline-flex items-center gap-2 rounded-2xl rounded-tl-sm px-4 py-3 text-xs ${bubbleBase}`);
-      pending.innerHTML = '<span class="font-mono opacity-70">calling dream-neighborhood</span><span class="dot">●</span><span class="dot">●</span><span class="dot">●</span>';
-      col.appendChild(pending);
-      row.append(av, col);
-      log.appendChild(row);
-      scroll();
-      return { col, pending };
-    }
-    function renderAnswer(col: HTMLElement, a: Answer, address: string) {
-      const card = el("div", `rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed ${bubbleBase}`);
-      if (a.tool) {
-        const call = el("p", `mb-2 inline-flex max-w-full items-center gap-1.5 truncate rounded-md px-2 py-1 font-mono text-[11px] ${dark ? "bg-black/30 text-forest-light" : "bg-forest/8 text-forest"}`);
-        call.textContent = `⚙ ${a.tool}(address: "${address.split(",")[0]}…"${a.args ? `, ${a.args}` : ""})`;
-        call.title = `MCP tool: ${a.tool}`;
-        card.appendChild(call);
+    function renderChips() {
+      chipsEl.textContent = "";
+      const { asked, order } = chipOrder();
+      const shown = showAll ? order : order.slice(0, CHIPS_SHOWN);
+      chipsEl.setAttribute("data-order", order.join(","));
+      const activeTopic = entries[cur] ? entries[cur].topic : null;
+      for (const tid of shown) {
+        const [label, q] = CHIP[tid];
+        const c = el("button", chipClass + (activeTopic === tid ? " " + chipActive : ""), label) as HTMLButtonElement;
+        c.type = "button";
+        c.setAttribute("data-topic", tid);
+        c.setAttribute("aria-pressed", String(activeTopic === tid));
+        c.disabled = busy;
+        c.addEventListener("click", () => ask(q, tid));
+        chipsEl.appendChild(c);
       }
-      card.appendChild(el("p", `font-semibold ${dark ? "text-white" : "text-ink"}`, a.title));
-      card.appendChild(el("p", "mt-1", a.text));
-      if (a.facts?.length) {
-        const grid = el("div", "mt-3 grid gap-2 sm:grid-cols-2");
+      if (order.length > CHIPS_SHOWN) {
+        const more = el("button", linkClass, showAll ? "fewer" : "more") as HTMLButtonElement;
+        more.type = "button";
+        more.setAttribute("data-more", "");
+        more.setAttribute("aria-expanded", String(showAll));
+        more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
+        chipsEl.appendChild(more);
+      }
+      if (asked.length) {
+        const clr = el("button", linkClass, "clear") as HTMLButtonElement;
+        clr.type = "button";
+        clr.title = "Forget the topics you've asked about on this site";
+        clr.setAttribute("aria-label", "Clear remembered topics");
+        clr.addEventListener("click", () => { clearTopics(); renderChips(); });
+        chipsEl.appendChild(clr);
+      }
+    }
+
+    function renderAnswer(col: HTMLElement, a: Answer) {
+      const card = el("div", "rounded-2xl bg-white p-4 shadow-soft sm:p-5");
+      card.appendChild(el("h3", "font-display text-xl text-ink", a.title));
+      card.appendChild(el("p", "mt-1.5 text-[15px] leading-relaxed text-ink-soft", a.text));
+      if (a.facts && a.facts.length) {
+        const grid = el("div", "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2");
         for (const f of a.facts) {
-          const fc = el("div", `rounded-xl px-3 py-2 ${dark ? "bg-black/25" : "bg-cream"}`);
-          fc.appendChild(el("p", `text-[11px] ${dark ? "text-paper/55" : "text-muted"}`, f.label));
-          fc.appendChild(el("p", `text-[13px] font-semibold ${dark ? "text-white" : "text-ink"}`, f.value));
-          if (f.sub) fc.appendChild(el("p", `text-[11px] ${dark ? "text-paper/55" : "text-muted"}`, f.sub));
+          const fc = el("div", "min-w-0 rounded-xl bg-paper px-3.5 py-2.5");
+          fc.appendChild(el("div", "text-xs text-muted", f.label));
+          fc.appendChild(el("div", "break-words text-[15px] font-semibold text-ink", f.value));
+          if (f.sub) fc.appendChild(el("div", "text-xs text-muted", f.sub));
           grid.appendChild(fc);
         }
         card.appendChild(grid);
       }
-      if (a.table && a.table.cols.length) {
-        const wrap = el("div", "mt-3 overflow-x-auto");
-        const t = el("table", "w-full min-w-[30rem] border-separate border-spacing-0 text-left text-[12px]");
-        const thead = el("thead"); const hr = el("tr");
+      if (a.table && a.table.cols && a.table.cols.length) {
+        const sc = el("div", "mt-4 overflow-x-auto");
+        const t = el("table", "w-full min-w-[30rem] border-separate border-spacing-0 text-left text-[13px]");
+        const thead = el("thead"), hr = el("tr");
         hr.appendChild(el("th", "p-2"));
-        for (const c of a.table.cols) hr.appendChild(el("th", `p-2 align-bottom font-semibold ${dark ? "text-white" : "text-ink"}`, c.head));
-        thead.appendChild(hr); t.appendChild(thead);
+        a.table.cols.forEach((c) => hr.appendChild(el("th", "p-2 align-bottom font-semibold text-ink", c.head)));
+        thead.appendChild(hr);
+        t.appendChild(thead);
         const tb = el("tbody");
         a.table.rows.forEach((r, i) => {
           const tr = el("tr");
-          tr.appendChild(el("th", `whitespace-nowrap border-t p-2 align-top font-medium ${dark ? "border-white/10 text-paper/55" : "border-ink/8 text-muted"}`, r));
-          for (const c of a.table!.cols) tr.appendChild(el("td", `border-t p-2 align-top ${dark ? "border-white/10" : "border-ink/8"}`, c.cells[i] ?? ""));
+          tr.appendChild(el("th", "whitespace-nowrap border-t border-ink/10 p-2 font-medium text-muted", r));
+          a.table!.cols.forEach((c) => tr.appendChild(el("td", "border-t border-ink/10 p-2 align-top text-ink-soft", c.cells[i] == null ? "" : c.cells[i])));
           tb.appendChild(tr);
         });
-        t.appendChild(tb); wrap.appendChild(t); card.appendChild(wrap);
+        t.appendChild(tb);
+        sc.appendChild(t);
+        card.appendChild(sc);
       }
-      if (a.source) card.appendChild(el("p", `mt-3 text-[11px] leading-snug ${dark ? "text-paper/45" : "text-muted"}`, `Source: ${a.source}`));
+      if (a.source) card.appendChild(el("p", "mt-4 text-xs leading-snug text-muted", "Source: " + a.source));
       col.appendChild(card);
     }
 
-    function say(text: string) {
-      if (!speak.checked || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.slice(0, 900));
-      u.rate = 1.02;
-      window.speechSynthesis.speak(u);
+    function show(i: number) {
+      if (!entries.length) return;
+      cur = Math.max(0, Math.min(entries.length - 1, i));
+      view.textContent = "";
+      view.appendChild(entries[cur].el);
+      view.scrollTop = 0;
+      countEl.textContent = `${cur + 1} of ${entries.length}`;
+      prevBtn.disabled = cur === 0;
+      nextBtn.disabled = cur === entries.length - 1;
+      panel.hidden = false;
+      renderChips();
+    }
+    prevBtn.addEventListener("click", () => show(cur - 1));
+    nextBtn.addEventListener("click", () => show(cur + 1));
+    view.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); show(cur - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); show(cur + 1); }
+    });
+
+    function setBusy(b: boolean) {
+      busy = b;
+      send.disabled = b;
+      if (select) select.disabled = b;
+      chipsEl.querySelectorAll("button").forEach((c) => { (c as HTMLButtonElement).disabled = b; });
     }
 
-    async function ask(q: string) {
-      q = q.trim();
+    async function ask(q: string, topic: string | null = null, pushedSlug: string = slug) {
+      q = (q || "").trim();
       if (!q || busy) return;
-      busy = true;
-      addUser(q);
+      setBusy(true);
+      setStatus("");
+      const isTyped = !topic;
       input.value = "";
-      const { col, pending } = addBot();
+      const wrapEl = el("div", "flex flex-col gap-3");
+      // Every answer says which home it is for, so comparing is never confusing.
+      const tag = el("p", "flex items-center gap-1.5 text-sm font-semibold text-forest");
+      tag.innerHTML = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+      tag.appendChild(document.createTextNode(streets[pushedSlug] || ""));
+      wrapEl.appendChild(tag);
+      if (isTyped) wrapEl.appendChild(el("p", "self-start rounded-2xl rounded-bl-sm bg-forest px-4 py-2.5 text-[15px] text-white [overflow-wrap:anywhere]", q));
+      const col = el("div", "flex flex-col gap-3");
+      const pending = el("p", "text-sm text-muted", "Looking that up…");
+      col.appendChild(pending);
+      wrapEl.appendChild(col);
+      entries.push({ el: wrapEl, slug: pushedSlug, topic, q });
+      show(entries.length - 1);
       try {
         const r = await fetch("/api/ask", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ question: q, listing }),
+          body: JSON.stringify(topic ? { question: q, listing: pushedSlug, topic } : { question: q, listing: pushedSlug }),
         });
         const j = await r.json().catch(() => ({}));
         pending.remove();
         if (!r.ok || !j.answers) {
-          renderAnswer(col, { tool: null, title: "Hmm", text: j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] }, "");
+          renderAnswer(col, { title: "Something went wrong", text: j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] });
         } else {
-          for (const a of j.answers as Answer[]) renderAnswer(col, a, j.address);
-          say((j.answers as Answer[]).map((a) => a.text).join(" "));
+          (j.answers as Answer[]).forEach((a) => renderAnswer(col, a));
+          if (!j.compliant) {
+            const topics = topic ? [topic] : Array.isArray(j.topics)
+              ? (j.topics as string[]).filter((t) => TOPIC_IDS.includes(t))
+              : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
+            remember(q, topics);
+          }
         }
       } catch {
         pending.remove();
-        renderAnswer(col, { tool: null, title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] }, "");
+        renderAnswer(col, { title: "Something went wrong", text: "We couldn't reach the neighborhood service. Check your connection and try again.", facts: [] });
       } finally {
-        busy = false;
-        scroll();
+        setBusy(false);
+        renderChips();
+        if (entries[cur] && entries[cur].el === wrapEl) view.scrollTop = 0;
       }
     }
 
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      ask(input.value);
-    });
-    promptBtns.forEach((b) => b.addEventListener("click", () => ask(b.dataset.q || "")));
+    form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
 
-    // Voice input via the browser Web Speech API (Chrome, Edge, Safari).
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) {
-      mic.disabled = true;
-      mic.classList.add("opacity-40", "cursor-not-allowed");
-      mic.title = "Voice isn't supported in this browser. Type your question instead.";
-      mic.setAttribute("aria-label", "Voice isn't supported in this browser");
-      micLabel.classList.add("opacity-50");
-      hintIdle.textContent = "Type your question. Voice works in browsers with speech support, such as Chrome, Edge and Safari.";
-    } else {
-      let rec: any = null;
-      mic.addEventListener("click", () => {
-        if (rec) { rec.stop(); return; }
-        rec = new SR();
-        rec.lang = "en-US";
-        rec.interimResults = true;
-        rec.maxAlternatives = 1;
-        mic.classList.add("listening");
-        mic.setAttribute("aria-pressed", "true");
-        input.placeholder = "Listening…";
-        micLabel.textContent = "Listening…";
-        hintIdle.hidden = true;
-        status.hidden = false;
-        let finalText = "";
-        rec.onresult = (ev: any) => {
-          let t = "";
-          for (let i = 0; i < ev.results.length; i++) {
-            t += ev.results[i][0].transcript;
-            if (ev.results[i].isFinal) finalText = t;
-          }
-          input.value = t;
-        };
-        rec.onerror = () => {};
-        rec.onend = () => {
-          mic.classList.remove("listening");
-          mic.setAttribute("aria-pressed", "false");
-          status.hidden = true;
-          hintIdle.hidden = false;
-          micLabel.textContent = "Talk";
-          input.placeholder = idlePlaceholder;
-          rec = null;
-          if (finalText || input.value) ask(finalText || input.value);
-        };
-        rec.start();
-      });
-    }
+    // Switching homes while reading a briefing: fetch the same briefing for the
+    // new home, so the buyer can flip between homes (and the arrows) to compare.
+    select?.addEventListener("change", () => {
+      slug = select.value;
+      const last = entries[cur];
+      if (last && !busy) ask(last.q, last.topic, slug);
+    });
+
+    renderChips();
   });
 </script>

@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
+import AskNeighborhood from "../../components/AskNeighborhood.astro";
 import { neighborhoods } from "../../data/neighborhoods.js";
 
 export function getStaticPaths() {
@@ -11,6 +12,9 @@ export function getStaticPaths() {
 }
 
 const { n } = Astro.props;
+
+// A nearby demo home to preselect in the Ask box for each area.
+const nearbyHome = { "hollywood-hills-ca": "6947-oporto-drive", "silver-lake-los-angeles-ca": "2436-lake-view-ave", "santa-monica-ca": "10374-mississippi-ave" }[n.slug] || null;
 
 const place = {
   name: n.canonicalName,
@@ -66,6 +70,10 @@ const place = {
         {n.description.map((p) => <p>{p}</p>)}
       </div>
     </div>
+  </section>
+
+  <section class="container-page pb-10">
+    <AskNeighborhood defaultListing={nearbyHome} heading={`Ask about ${n.shortLabel}`} subheading="Pick a nearby home, tap a topic, or ask a question in your own words." />
   </section>
 
   <section class="container-page pb-16">
