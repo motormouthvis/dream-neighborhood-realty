@@ -104,6 +104,9 @@ const TOPICS = [
   { id: "similar", re: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable (neighbou?rhood|area)s?/i },
   { id: "compare", re: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i },
 ];
+// "Summary" / "overview" on its own gets the Summary briefing; "a summary of
+// the schools" gets the schools briefing.
+const SUMMARY_Q = /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i;
 // "Who lives here" questions. The data has no demographic breakdowns (and a
 // compliant key never returns them), so answer that plainly instead of falling
 // back to the generic snapshot.
@@ -114,14 +117,14 @@ const RELIGIOUS_SCHOOL = /(catholic|parochial|christian|religious|faith[- ]based
 const COMPARE = /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i;
 
 // Briefings a chip may ask for by name (the embed's chips).
-const BRIEFINGS = ["overview", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+const BRIEFINGS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
 
 function route(q) {
   let ids = TOPICS.map((t) => ({ id: t.id, at: q.search(t.re) })).filter((t) => t.at >= 0)
     .sort((a, b) => a.at - b.at).map((t) => t.id);
   // "Compare with similar neighborhoods" is one side-by-side answer, not two.
   if (ids.includes("compare") && ids.includes("similar")) ids = ids.filter((t) => t !== "similar");
-  if (!ids.length) return ["overview"];
+  if (!ids.length) return [SUMMARY_Q.test(q) ? "summary" : "fallback"];
   return ids.slice(0, 3);
 }
 
@@ -295,24 +298,23 @@ function historyAnswer(h) {
   };
 }
 
-// The widget's Map and Summary screen: one line from each tab.
-function overviewAnswer(nb) {
-  const list = nb?.schools?.nearby || [];
-  const s = list.find((x) => !x.is_private);
-  const z = nb?.housing?.zip, t = nb?.crime?.tract || nb?.crime?.place?.estimate, c = nb?.climate?.tract, g = nb?.amenities?.nearest?.grocery, loc = nb?.location;
+// The widget's Map and Summary screen: the same seven numbers, in the same
+// order, as the Summary panel next to the map.
+function summaryAnswer(nb) {
+  const c = nb?.census;
   return {
-    tool: "get_neighborhood", title: "Overview",
-    text: "A one-line read on each part of the neighborhood. Tap a topic below for the full briefing.",
+    tool: "get_census", title: "Summary",
+    text: c ? "The headline numbers for the census tract around this home, matching the Summary panel in the Dream Neighborhood widget. Tap a topic below for the full briefing." : "No census summary for this address. Tap a topic below for the full briefing.",
     facts: [
-      { label: "Location", value: loc?.place?.name ? `${loc.place.name}${loc.county?.name ? `, ${String(loc.county.name).split(/[;,]/)[0]} County` : ""}` : NA, sub: loc?.zcta?.geoid ? `ZIP ${loc.zcta.geoid}` : null },
-      { label: "School district", value: nb?.schools?.district?.name || NA },
-      { label: "Closest public school", value: s ? `${s.name} · ${mi(s.distance_miles)}` : NA },
-      { label: "Median sale price (ZIP)", value: val(z?.median_sale_price, money), sub: z && has(z.median_dom) ? `${z.median_dom} days on market` : null },
-      { label: "Crime grade (violent · property)", value: t?.violent_grade ? `${t.violent_grade} · ${t.property_grade}` : NA },
-      { label: "Overall FEMA risk", value: c?.risk_rating || NA },
-      { label: "Nearest grocery", value: g ? `${g.name} · ${mi(g.distance_miles)}` : NA },
+      { label: "Household income", value: val(c?.median_household_income, money) },
+      { label: "Median home price", value: val(c?.median_home_price_owner_occupied, money) },
+      { label: "Median rent", value: val(c?.median_rental_price, money) },
+      { label: "Occupied by owners", value: val(c?.owner_occupied_percent, (v) => pct(v)) },
+      { label: "Has college degree", value: val(c?.bachelors_degree_or_higher, (v) => pct(v)) },
+      { label: "Finished high school", value: val(c?.high_school_graduate_or_higher, (v) => pct(v)) },
+      { label: "Employed", value: val(c?.percentage_employed, (v) => pct(v)) },
     ],
-    source: "Dream Neighborhood Data (NCES, Redfin, FBI crime estimates, FEMA NRI, Overture Maps).",
+    source: c ? `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract, via Dream Neighborhood Data.` : undefined,
   };
 }
 
@@ -501,7 +503,9 @@ async function handle(req, context) {
 
   // A chip names its briefing outright, so the same chip always returns the
   // same standard briefing, whatever words its question uses.
-  const chipTopic = BRIEFINGS.includes(body?.topic) ? body.topic : null;
+  // "overview" is the old name of the Summary chip (older cached embeds).
+  const askedTopic = body?.topic === "overview" ? "summary" : body?.topic;
+  const chipTopic = BRIEFINGS.includes(askedTopic) ? askedTopic : null;
   const isReligiousSchool = !chipTopic && RELIGIOUS_SCHOOL.test(q);
   const isDistrictCompare = !chipTopic && /school|district/i.test(q) && COMPARE.test(q) && !isReligiousSchool;
 
@@ -557,10 +561,10 @@ async function handle(req, context) {
         case "commute": return commuteNote(nb);
         case "similar": return similarAnswer(sim, p.address);
         case "compare": return compareAnswer(sim, p.address);
-        default: return overviewAnswer(nb);
+        default: return summaryAnswer(nb); // "summary" and the no-topic fallback
       }
     });
-    return json({ address, live: true, topics: topics.filter((t) => t !== "overview"), answers });
+    return json({ address, live: true, topics: topics.filter((t) => t !== "fallback"), answers });
   } catch (e) {
     const code = String(e?.message || "error");
     return json({ error: code === "not_configured" ? "not_configured" : "upstream", message: "Live neighborhood data is unavailable right now. Please try again in a moment." }, 502);

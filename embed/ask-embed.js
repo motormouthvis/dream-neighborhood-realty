@@ -108,10 +108,11 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // What's Nearby. Widget screens with no Dream Neighborhood Data behind them
   // (Population & Age, Politics, Commutes, Walk & Bike) have no chip. Topics
   // the widget doesn't have (hazard risk, similar, compare) come after it.
-  const TOPIC_IDS = ["overview", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
   const CHIPS_SHOWN = 6; // the rest sit behind "More"
   // Same keyword categories as /api/ask, used only when the server doesn't say.
   const TOPIC_RE = {
+    summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
     people: /income|earn|educat|degree|college|employ|jobs?\b/i,
     schools: /school|elementary|kindergarten|education|teacher|district/i,
     safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
@@ -130,6 +131,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       if (!m) return { t: {}, q: [] };
       const o = JSON.parse(decodeURIComponent(m[1]));
       const t = {};
+      // "overview" was the Summary chip's old name; carry its count over.
+      if (o && o.t && Number.isFinite(o.t.overview) && !Number.isFinite(o.t.summary)) o.t.summary = o.t.overview;
       for (const k of TOPIC_IDS) if (o && o.t && Number.isFinite(o.t[k]) && o.t[k] > 0) t[k] = Math.min(999, Math.floor(o.t[k]));
       const q = Array.isArray(o && o.q) ? o.q.filter((x) => typeof x === "string").slice(-3) : [];
       return { t, q };
@@ -229,7 +232,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // [label, question]. Each chip asks /api/ask for its briefing by name, so a
   // buyer gets the same standard set of facts for every home they look at.
   const CHIP = {
-    overview: ["Overview", "What's the overview of this neighborhood?"],
+    summary: ["Summary", "Give me a summary of this neighborhood."],
     people: ["Education & employment", "What are education and jobs like here?"],
     safety: ["Crime", "What's crime like here?"],
     history: ["City information", "Tell me about this city."],
