@@ -55,22 +55,20 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     )}
 
     <div class={locked ? "flex flex-col items-center gap-3" : "flex flex-col items-start gap-3"}>
-      <button type="button" data-cmp-add title="Compare with another home" class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-3.5 py-1.5 text-sm font-medium text-forest transition-colors hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-        <span aria-hidden="true" class="text-base leading-none">+</span> Compare
+      <button type="button" data-cmp-add title="Compare with another home" class="-my-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-sm text-muted underline-offset-4 transition-colors hover:text-forest hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+        <span aria-hidden="true" class="text-base leading-none">+</span> Compare with another home
       </button>
       <div data-cmp-row hidden class="w-full">
         <label for={`${id}-sel2`} class="mb-1.5 block text-sm font-semibold text-ink">Compare with</label>
         <div class="flex items-center gap-2">
           <div class="relative min-w-0 flex-1">
             <select id={`${id}-sel2`} data-select2 class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
+              <option value="" disabled selected>Choose a second home…</option>
               {choices.map((c) => <option value={c.slug}>{c.label}</option>)}
             </select>
             <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
           <button type="button" data-cmp-remove aria-label="Remove second home" title="Remove second home" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/15 bg-white text-xl leading-none text-muted transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">&times;</button>
-        </div>
-        <div class={locked ? "mt-3 flex justify-center" : "mt-3 flex justify-start"}>
-          <button type="button" data-cmp-go title="Compare both homes side by side" class="inline-flex h-11 items-center justify-center rounded-full bg-forest px-6 text-[15px] font-semibold text-white transition-colors hover:bg-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55">Compare</button>
         </div>
       </div>
     </div>
@@ -136,7 +134,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
   const COOKIE_MAX = 1000;
   const PREFS_KEY = "dn_ask_prefs";
   // Chip priority follows the Dream Neighborhood widget's own tab order.
-  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar"];
   const CHIPS_SHOWN = 6;
   const CHIP: Record<string, [string, string]> = {
     summary: ["Summary", "Give me a summary of this neighborhood."],
@@ -148,7 +146,6 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     amenities: ["What's nearby", "What's nearby?"],
     risk: ["Flood & fire risk", "What's the flood and fire risk?"],
     similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
-    compare: ["Compare neighborhoods", "Compare this neighborhood side by side with similar ones."],
   };
   const TOPIC_RE: Record<string, RegExp> = {
     summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
@@ -160,7 +157,6 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     amenities: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i,
     history: /history|historic|founded|famous|notable|fun fact|story|past/i,
     similar: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable/i,
-    compare: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i,
   };
   const SENSITIVE = /\b(race|racial|ethnic\w*|white|black|african|asian|hispanic|latin[oax]|jewish|muslim|religio\w*|church|mosque|synagogue|immigra\w*|national origin|nationality|language|gender|male|female|men|women|gay|lgbt\w*|elderly|retirees|families|kids|children|disab\w*|demograph\w*|who lives|diversity|diverse|people)\b/i;
 
@@ -241,7 +237,6 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const nextBtn = $<HTMLButtonElement>("[data-next]");
     const countEl = $("[data-count]");
     const chipsLabel = $("[data-chips-label]");
-    const cmpGo = $<HTMLButtonElement>("[data-cmp-go]");
     const pop = root.querySelector<HTMLElement>("[data-pop]");
     const prefChips = root.querySelector<HTMLButtonElement>("[data-pref='chips']");
     const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
@@ -262,18 +257,17 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const entries: Entry[] = [];
     let cur = -1;
 
-    const chipBase = "inline-flex h-11 items-center justify-center rounded-full border px-4 text-[15px] font-medium leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
+    // Every chip is a two-layer stack: its own label and "Clear" sit in the same grid cell, and
+    // only one is visible. The chip is always as wide as the wider of the two, so turning a chip
+    // into "Clear" (and back) never moves it or any chip after it.
+    const chipBase = "inline-grid h-11 place-items-center rounded-full border px-4 text-[15px] font-medium leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
     const chipIdle = chipBase + " border-ink/15 bg-white text-ink-soft hover:border-forest hover:text-forest";
-    const chipOn = chipBase + " border-forest bg-forest text-white";
+    const chipAct = chipBase + " border-forest bg-white text-forest hover:bg-cream";
+    const gearClass = "inline-flex h-11 items-center justify-center rounded-full border border-ink/15 bg-white px-4 text-[15px] font-medium leading-none text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
     const linkClass = "px-1 py-2 text-sm text-muted underline underline-offset-2 hover:text-forest";
 
     function setStatus(msg: string) { statusEl.hidden = !msg; statusEl.textContent = msg || ""; }
     const GEAR_ICON = '<svg viewBox="0 0 24 24" class="h-[1.125rem] w-[1.125rem]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
-    // Summary/Clear chip: one fixed slot, first in the bar. It reads "Clear" while an answer is showing
-    // and "Summary" otherwise. A fixed minimum width keeps it (and every chip after it) from moving.
-    const anchorBtn = el("button", "") as HTMLButtonElement;
-    anchorBtn.type = "button";
-    anchorBtn.setAttribute("data-anchor", "");
     const gearBtn = el("button", "") as HTMLButtonElement;
     gearBtn.type = "button";
     gearBtn.setAttribute("data-gear", "");
@@ -281,23 +275,30 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     gearBtn.setAttribute("aria-haspopup", "dialog");
     gearBtn.setAttribute("aria-expanded", "false");
     gearBtn.innerHTML = GEAR_ICON + '<span class="ml-1.5">Settings</span>';
-    gearBtn.className = chipIdle;
-    const ANCHOR_W = " min-w-[6.5rem]";
-    function syncAnchor() {
-      const hasAnswer = entries.length > 0;
-      const asClear = hasAnswer || !flagChips;
-      anchorBtn.textContent = asClear ? "Clear" : "Summary";
-      anchorBtn.setAttribute("data-mode", asClear ? "clear" : "summary");
-      anchorBtn.title = asClear ? "Clear the current answer" : "Give me a summary of this neighborhood";
-      anchorBtn.setAttribute("aria-label", asClear ? "Clear the current answer" : "Summary");
-      anchorBtn.className = chipIdle + ANCHOR_W;
-      anchorBtn.disabled = busy || (asClear && !hasAnswer);
+    gearBtn.className = gearClass;
+    const COMPARE_LABEL = "Compare";
+
+    // One chip: tap it to ask; while its answer is showing it reads "Clear" in the same slot.
+    function toggleChip(key: string, label: string, title: string, active: boolean, disabled: boolean, onTap: () => void) {
+      const c = el("button", active ? chipAct : chipIdle) as HTMLButtonElement;
+      c.type = "button";
+      c.setAttribute("data-chip", key);
+      if (key !== "summary" && key !== "compare") c.setAttribute("data-topic", key);
+      if (key === "summary") c.setAttribute("data-anchor", "");
+      c.setAttribute("data-mode", active ? "clear" : "ask");
+      const lab = el("span", "col-start-1 row-start-1 whitespace-nowrap" + (active ? " invisible" : ""), label);
+      lab.setAttribute("data-label", "");
+      const clr = el("span", "col-start-1 row-start-1 whitespace-nowrap" + (active ? "" : " invisible"), "Clear");
+      clr.setAttribute("data-clear", "");
+      (active ? lab : clr).setAttribute("aria-hidden", "true");
+      c.append(lab, clr);
+      c.title = active ? "Clear the current answer" : title;
+      c.setAttribute("aria-label", active ? "Clear the current answer" : label);
+      c.disabled = disabled;
+      c.addEventListener("click", () => { if (active) clearAll(); else onTap(); });
+      return c;
     }
-    function syncClear() { syncAnchor(); }
-    anchorBtn.addEventListener("click", () => {
-      if (anchorBtn.getAttribute("data-mode") === "clear") clearAll();
-      else ask(CHIP.summary[1], "summary");
-    });
+    function syncClear() { /* chips show their own Clear state; see renderChips */ }
     function clearAll() {
       entries.length = 0;
       cur = -1;
@@ -311,7 +312,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
 
     // Chip order is worked out once when the box loads (most-asked topics first), so
     // chips never rearrange themselves while the buyer is using the box. Summary is
-    // not in this list: it lives in the fixed first slot.
+    // not in this list: it lives in the fixed first slot (after Compare, when two homes are picked).
     function computeOrder() {
       const { t } = readTopics();
       const rank = (k: string) => TOPIC_IDS.indexOf(k);
@@ -322,39 +323,40 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     let topicOrder = computeOrder();
     function chipOrder() { return { order: topicOrder }; }
     function renderChips() {
+      const focusedKey = chipsEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).getAttribute("data-chip") : null;
       chipsEl.textContent = "";
       chipsWrap.hidden = !flagControls;
       if (!flagControls) return;
       const showTopics = chipsOn();
       chipsLabel.hidden = !showTopics;
-      syncAnchor();
-      chipsEl.appendChild(anchorBtn);
-      if (showTopics) {
-        const { order } = chipOrder();
-        const shown = showAll ? order : order.slice(0, CHIPS_SHOWN - 1);
-        chipsEl.setAttribute("data-order", ["summary"].concat(order).join(","));
-        const activeTopic = entries[cur] ? entries[cur].topic : null;
-        for (const tid of shown) {
-          const [label, q] = CHIP[tid];
-          const c = el("button", activeTopic === tid ? chipOn : chipIdle, label) as HTMLButtonElement;
-          c.type = "button";
-          c.setAttribute("data-topic", tid);
-          c.setAttribute("aria-pressed", String(activeTopic === tid));
-          c.disabled = busy;
-          c.addEventListener("click", () => ask(q, tid));
-          chipsEl.appendChild(c);
-        }
-        if (order.length > CHIPS_SHOWN - 1) {
-          const more = el("button", linkClass, showAll ? "fewer" : "more") as HTMLButtonElement;
-          more.type = "button";
-          more.setAttribute("data-more", "");
-          more.setAttribute("aria-expanded", String(showAll));
-          more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
-          chipsEl.appendChild(more);
-        }
+      const { order } = chipOrder();
+      const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
+      const showCompare = !!slug2;
+      const visible = (showCompare ? ["compare"] : []).concat(["summary"], shown);
+      // The chip for the answer on screen reads "Clear". A typed question (or a chip that is
+      // not on screen right now) puts "Clear" in the Summary slot, so there is always a way to clear.
+      const t = entries[cur] ? entries[cur].topic : undefined;
+      const activeKey = t === undefined ? null : t && visible.includes(t) ? t : "summary";
+      if (showTopics) chipsEl.setAttribute("data-order", ["summary"].concat(order).join(","));
+      if (showCompare) chipsEl.appendChild(toggleChip("compare", COMPARE_LABEL, "Compare both homes side by side", activeKey === "compare", busy, () => ask(CHIP.summary[1], "compare")));
+      // Pages with chips turned off keep a single Clear in this slot.
+      const sumActive = activeKey === "summary" || !flagChips;
+      chipsEl.appendChild(toggleChip("summary", CHIP.summary[0], "Give me a summary of this neighborhood", sumActive, busy || (sumActive && !entries.length), () => ask(CHIP.summary[1], "summary")));
+      for (const tid of shown) {
+        const [label, q] = CHIP[tid];
+        chipsEl.appendChild(toggleChip(tid, label, q, activeKey === tid, busy, () => ask(q, tid)));
+      }
+      if (showTopics && order.length > CHIPS_SHOWN - 1) {
+        const more = el("button", linkClass, showAll ? "fewer" : "more") as HTMLButtonElement;
+        more.type = "button";
+        more.setAttribute("data-more", "");
+        more.setAttribute("aria-expanded", String(showAll));
+        more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
+        chipsEl.appendChild(more);
       }
       if (hasGear) chipsEl.appendChild(gearBtn);
       else setPop(false);
+      if (focusedKey) chipsEl.querySelector<HTMLElement>('[data-chip="' + focusedKey + '"]')?.focus();
     }
 
     // ---------- settings gear ----------
@@ -395,11 +397,8 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       if (select) select.querySelectorAll("option").forEach((o) => { o.disabled = !!slug2 && o.value === slug2; });
     }
     function openCompare(focus: boolean) {
-      if (!slug2) {
-        const other = Array.from(select2.options).find((o) => o.value !== slug);
-        slug2 = other ? other.value : "";
-        select2.value = slug2;
-      }
+      // No second home is picked until the buyer chooses one; the Compare chip waits for that.
+      if (!slug2) select2.selectedIndex = 0;
       cmpRow.hidden = false;
       cmpAdd.hidden = true;
       syncOptions();
@@ -407,19 +406,14 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     }
     function closeCompare() {
       slug2 = "";
+      select2.selectedIndex = 0;
       cmpRow.hidden = true;
       cmpAdd.hidden = false;
       syncOptions();
+      renderChips();
     }
     cmpAdd.addEventListener("click", () => openCompare(true));
     cmpRemove.addEventListener("click", () => { closeCompare(); cmpAdd.focus(); });
-    // The Compare button under the second home runs the current briefing (or Summary) for both homes.
-    cmpGo.addEventListener("click", () => {
-      if (busy || !slug2) return;
-      const last = entries[cur];
-      if (last) ask(last.q, last.topic, true);
-      else ask(CHIP.summary[1], "summary", true);
-    });
 
     function renderAnswer(col: HTMLElement, a: Answer, narrow = false) {
       const card = el("div", "rounded-2xl bg-white p-4 shadow-soft sm:p-5");
@@ -484,9 +478,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       send.disabled = b;
       if (select) select.disabled = b;
       select2.disabled = b;
-      cmpGo.disabled = b;
-      chipsEl.querySelectorAll("[data-topic]").forEach((c) => { (c as HTMLButtonElement).disabled = b; });
-      syncAnchor();
+      renderChips();
     }
 
     function addressTag(s: string) {
@@ -504,8 +496,8 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       if (topic === "compare" && !slug2 && !rerun) { openCompare(true); return; }
       const slugs = slug2 ? [slug, slug2] : [slug];
       const two = slugs.length === 2;
-      // With two homes, the Compare chip lines up both homes' summaries.
-      const reqTopic = two && topic === "compare" ? "summary" : topic;
+      // The Compare chip lines up both homes' summaries.
+      const reqTopic = topic === "compare" ? "summary" : topic;
       const reqQ = reqTopic !== topic ? CHIP.summary[1] : q;
       setBusy(true);
       setStatus("");
@@ -566,7 +558,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
             (res.j.answers as Answer[]).forEach((a) => renderAnswer(col, a, two));
             if (!res.j.compliant && !remembered) {
               remembered = true;
-              const topics = topic ? [topic] : Array.isArray(res.j.topics)
+              const topics = topic ? [topic].filter((t) => TOPIC_IDS.includes(t)) : Array.isArray(res.j.topics)
                 ? (res.j.topics as string[]).filter((t) => TOPIC_IDS.includes(t))
                 : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
               remember(q, topics);
@@ -589,7 +581,14 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       if (last && !busy) ask(last.q, last.topic, true);
     }
     select?.addEventListener("change", () => { slug = select.value; syncOptions(); rerunLast(); });
-    select2.addEventListener("change", () => { slug2 = select2.value; syncOptions(); rerunLast(); });
+    select2.addEventListener("change", () => {
+      // Picking the second home shows the Compare chip; switching it while comparing re-runs the briefing.
+      const had = slug2;
+      slug2 = select2.value;
+      syncOptions();
+      renderChips();
+      if (had) rerunLast();
+    });
 
     syncOptions();
     renderChips();

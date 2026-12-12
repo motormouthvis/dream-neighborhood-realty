@@ -60,7 +60,12 @@ input[type=text]::placeholder { color: #6b7a72; opacity: 1; }
 @keyframes pulse { 50% { opacity: .35; } }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; line-height: 1; border: 1px solid rgba(20,32,29,.14); background: #fff; border-radius: 999px; padding: 0 12px; font-size: 12px; font-weight: 500; color: #38463f; cursor: pointer; }
-.chip.anchor { min-width: 92px; }
+/* Toggle chips: the label and "Clear" share one grid cell, so a chip never changes size. */
+.chip.tg { display: inline-grid; place-items: center; }
+.chip.tg > span { grid-area: 1 / 1; white-space: nowrap; }
+.chip.tg > .cx, .chip.tg.act > .cl { visibility: hidden; }
+.chip.tg.act > .cx { visibility: visible; }
+.chip.tg.act { border-color: #3b5550; color: #3b5550; }
 .chipwrap { position: relative; }
 .chip:hover { border-color: #3b5550; color: #3b5550; }
 .chip:disabled { opacity: .55; cursor: default; }
@@ -109,18 +114,13 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .addrline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .link { border: 0; background: none; padding: 0; font-size: 12px; color: #6b7a72; text-decoration: underline; cursor: pointer; margin-top: 4px; }
 .link:hover { color: #3b5550; }
-.plus { margin-top: 8px; border: 1px dashed rgba(20,32,29,.28); background: none; color: #3b5550; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.plus:hover { border-color: #3b5550; }
+.plus { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: 2px 0 -6px -4px; border: 0; background: none; color: #6b7a72; border-radius: 6px; padding: 0 4px; font-size: 12px; font-weight: 400; cursor: pointer; }
+.plus:hover { color: #3b5550; text-decoration: underline; text-underline-offset: 3px; }
 .xb { flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #6b7a72; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
 .xb:hover { border-color: #3b5550; color: #3b5550; }
-.go { display: inline-flex; align-items: center; justify-content: center; height: 36px; margin-top: 10px; padding: 0 20px; border-radius: 999px; border: 0; background: #3b5550; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-.go:hover:not(:disabled) { background: #2a3e3a; }
-.go:disabled { opacity: .55; cursor: default; }
-.go:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
 .cmpform { margin-top: 8px; padding: 3px 4px 3px 14px; gap: 6px; }
 .cmpform input[type=text] { font-size: 14px; padding: 6px 0; }
 .cmpform .send { width: 30px; height: 30px; }
-.chip.on { background: #3b5550; border-color: #3b5550; color: #fff; }
 .cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .colw { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .tag { margin: 0; font-size: 13px; font-weight: 600; color: #3b5550; }
@@ -152,7 +152,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // What's Nearby. Widget screens with no Dream Neighborhood Data behind them
   // (Population & Age, Politics, Commutes, Walk & Bike) have no chip. Topics
   // the widget doesn't have (hazard risk, similar, compare) come after it.
-  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar"];
   const CHIPS_SHOWN = 6; // the rest sit behind "More"
   // Same keyword categories as /api/ask, used only when the server doesn't say.
   const TOPIC_RE = {
@@ -165,7 +165,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     amenities: /grocery|groceries|coffee|restaurant|food|eat|park|gym|fitness|pharmacy|hospital|daycare|preschool|shop|errand|nearby|close to|walkab/i,
     history: /history|historic|founded|famous|notable|fun fact|story|past/i,
     similar: /similar|neighbou?rhoods? like|areas? like|places? like|like this (one|neighbou?rhood|area|place)|comparable/i,
-    compare: /compar|side[- ]by[- ]side|versus|\bvs\.?\b/i,
   };
   const SENSITIVE = /\b(race|racial|ethnic\w*|white|black|african|asian|hispanic|latin[oax]|jewish|muslim|religio\w*|church|mosque|synagogue|immigra\w*|national origin|nationality|language|gender|male|female|men|women|gay|lgbt\w*|elderly|retirees|families|kids|children|disab\w*|demograph\w*|who lives|diversity|diverse|people)\b/i;
 
@@ -271,14 +270,14 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<h2 id="t">Ask about this home or neighborhood</h2>' +
     '<div class="addrline"><p class="addr" data-addr>' + (FLAG_AUTO || manual ? "Looking for the address on this page…" : "Enter the home\'s address to get started.") + '</p>' +
     '<button type="button" class="link" data-change hidden>change</button></div>' +
-    '<button type="button" class="plus" data-cmp-add hidden title="Compare with another address">+ Compare</button>' +
+    '<button type="button" class="plus" data-cmp-add hidden title="Compare with another address">+ Compare with another home</button>' +
     '<form class="cmpform" data-cmp-form hidden><label for="q2" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Second address</label>' +
     '<input id="q2" type="text" data-cmp-input maxlength="200" autocomplete="off" placeholder="Address to compare with…" />' +
     '<button class="send" type="submit" aria-label="Add address to compare" title="Add">' + ICON_SEND + '</button>' +
     '<button type="button" class="xb" data-cmp-cancel aria-label="Cancel" title="Cancel">&times;</button></form>' +
     '<div data-addr2 hidden style="margin-top:8px"><div class="addrline"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
     '<button type="button" class="xb" data-cmp-remove aria-label="Remove second address" title="Remove second address">&times;</button></div>' +
-    '<button type="button" class="go" data-cmp-go title="Compare both homes side by side">Compare</button></div>' +
+    '</div>' +
     '</div></div>' +
     '<div class="body">' +
     '<form data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
@@ -301,7 +300,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
   const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
   const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
-  const cmpGo = $("[data-cmp-go]"), pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
+  const pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
@@ -335,7 +334,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     amenities: ["What's nearby", "What's nearby?"],
     risk: ["Flood & fire risk", "What's the flood and fire risk?"],
     similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
-    compare: ["Compare neighborhoods", "Compare this neighborhood side by side with similar ones."],
   };
   let showAll = false;
   // Chip order is worked out once (most-asked topics first), so chips never rearrange
@@ -353,11 +351,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     return { order: topicOrder };
   }
 
-  // Summary/Clear chip: one fixed slot, first in the bar. It reads "Clear" while an answer
-  // is showing and "Summary" otherwise; a fixed minimum width keeps every chip in place.
-  const anchorBtn = h("button", "chip anchor");
-  anchorBtn.type = "button";
-  anchorBtn.setAttribute("data-anchor", "");
   const gear = hasGear ? h("button", "chip") : null;
   if (gear) {
     gear.type = "button";
@@ -367,49 +360,57 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     gear.setAttribute("aria-expanded", "false");
     gear.innerHTML = ICON_GEAR + "<span>Settings</span>";
   }
-  function syncAnchor() {
-    const hasAnswer = entries.length > 0;
-    const asClear = hasAnswer || !FLAG_CHIPS;
-    anchorBtn.textContent = asClear ? "Clear" : "Summary";
-    anchorBtn.setAttribute("data-mode", asClear ? "clear" : "summary");
-    anchorBtn.title = asClear ? "Clear the current answer" : "Give me a summary of this neighborhood";
-    anchorBtn.disabled = busy || (asClear && !hasAnswer);
+  // One chip: tap it to ask; while its answer is showing it reads "Clear" in the same slot.
+  function toggleChip(key, label, title, active, disabled, onTap) {
+    const c = h("button", "chip tg" + (active ? " act" : ""));
+    c.type = "button";
+    c.setAttribute("data-chip", key);
+    if (key !== "summary" && key !== "compare") c.setAttribute("data-topic", key);
+    if (key === "summary") c.setAttribute("data-anchor", "");
+    c.setAttribute("data-mode", active ? "clear" : "ask");
+    const lab = h("span", "cl", label), clr = h("span", "cx", "Clear");
+    (active ? lab : clr).setAttribute("aria-hidden", "true");
+    c.append(lab, clr);
+    c.title = active ? "Clear the current answer" : title;
+    c.setAttribute("aria-label", active ? "Clear the current answer" : label);
+    c.disabled = disabled;
+    c.addEventListener("click", () => { if (active) clearAll(); else onTap(); });
+    return c;
   }
-  anchorBtn.addEventListener("click", () => {
-    if (anchorBtn.getAttribute("data-mode") === "clear") clearAll();
-    else ask(CHIP.summary[1], "summary");
-  });
   function renderChips() {
+    const ae = root.activeElement || document.activeElement;
+    const focusedKey = ae && chips.contains(ae) ? ae.getAttribute("data-chip") : null;
     chips.textContent = "";
     if (!FLAG_CONTROLS || !ready) { chips.hidden = true; setPop(false); return; }
-    syncAnchor();
-    chips.appendChild(anchorBtn);
-    if (chipsOn()) {
-      const { order } = chipOrder();
-      const shown = showAll ? order : order.slice(0, CHIPS_SHOWN - 1);
-      chips.setAttribute("data-order", ["summary"].concat(order).join(","));
-      const activeTopic = entries[current] ? entries[current].topic : null;
-      for (const id of shown) {
-        const [label, q] = CHIP[id];
-        const c = h("button", activeTopic === id ? "chip on" : "chip", label);
-        c.type = "button";
-        c.setAttribute("data-topic", id);
-        c.setAttribute("aria-pressed", String(activeTopic === id));
-        c.disabled = busy;
-        c.addEventListener("click", () => ask(q, id));
-        chips.appendChild(c);
-      }
-      if (order.length > CHIPS_SHOWN - 1) {
-        const more = h("button", "clear", showAll ? "fewer" : "more");
-        more.type = "button";
-        more.setAttribute("data-more", "");
-        more.setAttribute("aria-expanded", String(showAll));
-        more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
-        chips.appendChild(more);
-      }
+    const showTopics = chipsOn();
+    const { order } = chipOrder();
+    const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
+    const showCompare = !!address2;
+    const visible = (showCompare ? ["compare"] : []).concat(["summary"], shown);
+    // The chip for the answer on screen reads "Clear"; a typed question (or a chip not on
+    // screen right now) puts "Clear" in the Summary slot, so there is always a way to clear.
+    const t = entries[current] ? entries[current].topic : undefined;
+    const activeKey = t === undefined ? null : t && visible.includes(t) ? t : "summary";
+    if (showTopics) chips.setAttribute("data-order", ["summary"].concat(order).join(","));
+    if (showCompare) chips.appendChild(toggleChip("compare", "Compare", "Compare both homes side by side", activeKey === "compare", busy, () => ask(CHIP.summary[1], "compare")));
+    // Sites with chips turned off keep a single Clear in this slot.
+    const sumActive = activeKey === "summary" || !FLAG_CHIPS;
+    chips.appendChild(toggleChip("summary", CHIP.summary[0], "Give me a summary of this neighborhood", sumActive, busy || (sumActive && !entries.length), () => ask(CHIP.summary[1], "summary")));
+    for (const id of shown) {
+      const [label, q] = CHIP[id];
+      chips.appendChild(toggleChip(id, label, q, activeKey === id, busy, () => ask(q, id)));
+    }
+    if (showTopics && order.length > CHIPS_SHOWN - 1) {
+      const more = h("button", "clear", showAll ? "fewer" : "more");
+      more.type = "button";
+      more.setAttribute("data-more", "");
+      more.setAttribute("aria-expanded", String(showAll));
+      more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
+      chips.appendChild(more);
     }
     if (gear) chips.appendChild(gear);
     chips.hidden = false;
+    if (focusedKey) { const f = chips.querySelector('[data-chip="' + focusedKey + '"]'); if (f) f.focus(); }
   }
 
   // ---------- settings gear ----------
@@ -494,22 +495,16 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     addr2Row.hidden = false;
     cmpAdd.hidden = true;
     setStatus("");
-    const last = entries[current];
-    if (last && !busy) ask(last.q, last.topic, true);
+    // The Compare chip shows up first in the chip bar now that there are two homes.
+    renderChips();
   }
   cmpAdd.addEventListener("click", () => openCompare(true));
-  // The Compare button under the second address runs the current briefing (or Summary) for both homes.
-  cmpGo.addEventListener("click", () => {
-    if (busy || !address2) return;
-    const last = entries[current];
-    if (last) ask(last.q, last.topic, true);
-    else ask(CHIP.summary[1], "summary", true);
-  });
   cmpCancel.addEventListener("click", () => { closeCompareUi(); cmpAdd.hidden = !ready; cmpAdd.focus(); });
   cmpRemove.addEventListener("click", () => {
     address2 = "";
     addr2Row.hidden = true;
     cmpAdd.hidden = !ready;
+    renderChips();
     cmpAdd.focus();
   });
   cmpForm.addEventListener("submit", (e) => {
@@ -560,7 +555,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
 
   // ---------- one answer at a time, with arrows ----------
-  function syncClear() { syncAnchor(); }
+  function syncClear() { /* chips show their own Clear state; see renderChips */ }
   function show(i) {
     if (!entries.length) return;
     current = Math.max(0, Math.min(entries.length - 1, i));
@@ -594,9 +589,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   function setBusy(b) {
     busy = b;
     send.disabled = b;
-    cmpGo.disabled = b;
-    chips.querySelectorAll("[data-topic]").forEach((c) => { c.disabled = b; });
-    syncAnchor();
+    renderChips();
   }
 
   async function ask(q, topic, rerun) {
@@ -606,8 +599,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (topic === "compare" && !address2 && !rerun) { openCompare(true); return; }
     const addrs = address2 ? [address, address2] : [address];
     const two = addrs.length === 2;
-    // With two addresses, the Compare chip lines up both homes' summaries.
-    const reqTopic = two && topic === "compare" ? "summary" : topic;
+    // The Compare chip lines up both homes' summaries.
+    const reqTopic = topic === "compare" ? "summary" : topic;
     const reqQ = reqTopic !== topic ? CHIP.summary[1] : q;
     setBusy(true);
     input.value = "";
@@ -643,7 +636,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       el.appendChild(p.col);
       cols.push({ a: addrs[0], col: p.col, pending: p.pending });
     }
-    entries.push({ el, topic, q });
+    entries.push({ el, topic: topic || null, q });
     show(entries.length - 1);
     try {
       const results = await Promise.all(cols.map(async (c) => {
@@ -670,7 +663,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
           // Only sites that show chips keep the remembered-topics cookie.
           if (!res.j.compliant && !remembered && FLAG_CHIPS && FLAG_CONTROLS) {
             remembered = true;
-            const topics = topic ? [topic] : Array.isArray(res.j.topics)
+            const topics = topic ? [topic].filter((t) => TOPIC_IDS.includes(t)) : Array.isArray(res.j.topics)
               ? res.j.topics.filter((t) => TOPIC_IDS.includes(t))
               : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
             remember(q, topics);
