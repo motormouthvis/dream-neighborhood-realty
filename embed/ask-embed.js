@@ -636,7 +636,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       el.appendChild(p.col);
       cols.push({ a: addrs[0], col: p.col, pending: p.pending });
     }
-    entries.push({ el, topic, q });
+    entries.push({ el, topic: topic || null, q });
     show(entries.length - 1);
     try {
       const results = await Promise.all(cols.map(async (c) => {
