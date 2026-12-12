@@ -12,6 +12,8 @@ const {
   defaultListing = null, // slug: preselected home when the selector is shown
   heading = "Ask about any neighborhood",
   subheading = "Pick a home, tap a topic, or ask a question in your own words.",
+  chips = true, // false: never show topic chips
+  controls = true, // false: hide chips, the settings gear and the Clear button
 } = Astro.props;
 
 const choices = properties.map((p) => ({ slug: p.slug, street: p.address, label: `${p.address} · ${p.neighborhood}, ${p.city}`, address: fullAddress(p) }));
@@ -24,15 +26,42 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
   class="ask-nb mx-auto w-full min-w-0 max-w-3xl overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white shadow-card"
   data-ask
   data-listing={current.slug}
+  data-chips={chips ? "true" : "false"}
+  data-controls={controls ? "true" : "false"}
   data-streets={JSON.stringify(streets)}
   aria-labelledby={`${id}-h`}
 >
-  <div class="px-5 pb-2 pt-7 text-center sm:px-10 sm:pt-10">
+  {controls && (
+    <div class="relative flex justify-end gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+      <button type="button" data-clear disabled title="Clear the current answer" class="inline-flex h-10 items-center rounded-full border border-ink/15 bg-white px-4 text-sm font-medium text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:text-ink-soft">Clear</button>
+      {chips && (
+        <>
+          <button type="button" data-gear aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false" class="grid h-10 w-10 place-items-center rounded-full border border-ink/15 bg-white text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+          <div data-pop hidden role="dialog" aria-label="Preferences" class="absolute right-4 top-full z-20 mt-1 w-72 max-w-[calc(100%-2rem)] rounded-2xl border border-ink/10 bg-white p-4 shadow-card sm:right-6">
+            <p class="text-sm font-semibold text-ink">Preferences</p>
+            <div data-prefs class="mt-3 space-y-3">
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-[15px] text-ink-soft">Show topic chips</span>
+                <button type="button" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref="chips" class="relative h-7 w-12 shrink-0 rounded-full bg-forest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+                  <span data-knob class="absolute left-0.5 top-0.5 h-6 w-6 translate-x-5 rounded-full bg-white shadow transition-transform"></span>
+                </button>
+              </div>
+            </div>
+            <button type="button" data-forget class="mt-4 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
+          </div>
+        </>
+      )}
+    </div>
+  )}
+
+  <div class={controls ? "px-5 pb-2 pt-2 text-center sm:px-10 sm:pt-3" : "px-5 pb-2 pt-7 text-center sm:px-10 sm:pt-10"}>
     <h2 id={`${id}-h`} class="font-display text-[1.75rem] leading-tight text-ink sm:text-4xl">{heading}</h2>
     <p class="mx-auto mt-2 max-w-md text-base text-ink-soft">{subheading}</p>
   </div>
 
-  <div class="space-y-5 px-5 pb-7 pt-5 sm:px-10 sm:pb-10">
+  <div class="flex flex-col gap-5 px-5 pb-7 pt-5 sm:px-10 sm:pb-10">
     {locked ? (
       <p class="flex items-center justify-center gap-2 text-sm text-ink-soft">
         <Icon name="pin" class="h-4 w-4 text-forest" />
@@ -50,6 +79,24 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       </div>
     )}
 
+    <div class={locked ? "flex flex-col items-center gap-3" : "flex flex-col items-start gap-3"}>
+      <button type="button" data-cmp-add title="Compare with another home" class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-3.5 py-1.5 text-sm font-medium text-forest transition-colors hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+        <span aria-hidden="true" class="text-base leading-none">+</span> Compare
+      </button>
+      <div data-cmp-row hidden class="w-full">
+        <label for={`${id}-sel2`} class="mb-1.5 block text-sm font-semibold text-ink">Compare with</label>
+        <div class="flex items-center gap-2">
+          <div class="relative min-w-0 flex-1">
+            <select id={`${id}-sel2`} data-select2 class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
+              {choices.map((c) => <option value={c.slug}>{c.label}</option>)}
+            </select>
+            <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <button type="button" data-cmp-remove aria-label="Remove second home" title="Remove second home" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/15 bg-white text-xl leading-none text-muted transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">&times;</button>
+        </div>
+      </div>
+    </div>
+
     <form data-form class="flex items-center gap-1 rounded-full border border-ink/15 bg-cream py-1.5 pl-5 pr-1.5 transition-colors focus-within:border-forest">
       <label for={`${id}-q`} class="sr-only">Your question</label>
       <input
@@ -66,7 +113,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       </button>
     </form>
 
-    <div>
+    <div data-chips-wrap>
       <p class="mb-2.5 text-center text-sm text-muted">Or tap a topic</p>
       <div data-chips class="flex flex-wrap items-center justify-center gap-2.5"></div>
     </div>
@@ -83,7 +130,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
           <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </button>
       </div>
-      <div data-view tabindex="0" aria-live="polite" class="max-h-[40rem] overflow-y-auto overscroll-contain p-4 sm:p-5"></div>
+      <div data-view tabindex="0" aria-live="polite" class="@container max-h-[40rem] overflow-y-auto overscroll-contain p-4 sm:p-5"></div>
     </div>
   </div>
 </section>
@@ -91,10 +138,11 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
 <script>
   type Fact = { label: string; value: string; sub?: string | null };
   type Answer = { title: string; text: string; facts?: Fact[]; table?: { cols: { head: string; cells: string[] }[]; rows: string[] }; source?: string };
-  type Entry = { el: HTMLElement; slug: string; topic: string | null; q: string };
+  type Entry = { el: HTMLElement; slug: string; slug2: string; topic: string | null; q: string };
 
   const COOKIE = "dn_ask_topics";
   const COOKIE_MAX = 1000;
+  const PREFS_KEY = "dn_ask_prefs";
   // Chip priority follows the Dream Neighborhood widget's own tab order.
   const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
   const CHIPS_SHOWN = 6;
@@ -159,6 +207,20 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     writeTopics(data);
   }
 
+  // Buyer preferences (kept in this browser only). Add new ones here later.
+  type Prefs = { chips: boolean };
+  function readPrefs(): Prefs {
+    try {
+      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      return { chips: !(o && o.chips === false) };
+    } catch {
+      return { chips: true };
+    }
+  }
+  function writePrefs(p: Prefs) {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ v: 1, chips: p.chips })); } catch {}
+  }
+
   function el(tag: string, cls = "", text?: string) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -166,12 +228,19 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     return n;
   }
 
+  const PIN = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+
   document.querySelectorAll<HTMLElement>("[data-ask]").forEach((root) => {
     const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
     const select = root.querySelector<HTMLSelectElement>("[data-select]");
+    const select2 = $<HTMLSelectElement>("[data-select2]");
+    const cmpAdd = $<HTMLButtonElement>("[data-cmp-add]");
+    const cmpRow = $("[data-cmp-row]");
+    const cmpRemove = $<HTMLButtonElement>("[data-cmp-remove]");
     const form = $<HTMLFormElement>("[data-form]");
     const input = $<HTMLInputElement>("[data-input]");
     const send = $<HTMLButtonElement>("[data-send]");
+    const chipsWrap = $("[data-chips-wrap]");
     const chipsEl = $("[data-chips]");
     const statusEl = $("[data-status]");
     const panel = $("[data-panel]");
@@ -179,10 +248,21 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const prevBtn = $<HTMLButtonElement>("[data-prev]");
     const nextBtn = $<HTMLButtonElement>("[data-next]");
     const countEl = $("[data-count]");
+    const clearBtn = root.querySelector<HTMLButtonElement>("[data-clear]");
+    const gear = root.querySelector<HTMLButtonElement>("[data-gear]");
+    const pop = root.querySelector<HTMLElement>("[data-pop]");
+    const prefChips = root.querySelector<HTMLButtonElement>("[data-pref='chips']");
+    const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
+    const flagChips = root.dataset.chips !== "false";
+    const flagControls = root.dataset.controls !== "false";
+    let prefs = readPrefs();
+    // Chips show only when the page allows them, controls are on, and the buyer hasn't switched them off.
+    const chipsOn = () => flagChips && flagControls && prefs.chips;
 
     if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask anything about this home…";
     let slug = root.dataset.listing || "";
+    let slug2 = "";
     let busy = false;
     let showAll = false;
     const entries: Entry[] = [];
@@ -194,6 +274,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const linkClass = "px-1 py-2 text-sm text-muted underline underline-offset-2 hover:text-forest";
 
     function setStatus(msg: string) { statusEl.hidden = !msg; statusEl.textContent = msg || ""; }
+    function syncClear() { if (clearBtn) clearBtn.disabled = entries.length === 0; }
 
     function chipOrder() {
       const { t } = readTopics();
@@ -203,7 +284,9 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     }
     function renderChips() {
       chipsEl.textContent = "";
-      const { asked, order } = chipOrder();
+      chipsWrap.hidden = !chipsOn();
+      if (!chipsOn()) return;
+      const { order } = chipOrder();
       const shown = showAll ? order : order.slice(0, CHIPS_SHOWN);
       chipsEl.setAttribute("data-order", order.join(","));
       const activeTopic = entries[cur] ? entries[cur].topic : null;
@@ -225,22 +308,83 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
         more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
         chipsEl.appendChild(more);
       }
-      if (asked.length) {
-        const clr = el("button", linkClass, "clear") as HTMLButtonElement;
-        clr.type = "button";
-        clr.title = "Forget the topics you've asked about on this site";
-        clr.setAttribute("aria-label", "Clear remembered topics");
-        clr.addEventListener("click", () => { clearTopics(); renderChips(); });
-        chipsEl.appendChild(clr);
-      }
     }
 
-    function renderAnswer(col: HTMLElement, a: Answer) {
+    // ---------- settings gear ----------
+    function syncPrefUi() {
+      if (!prefChips) return;
+      prefChips.setAttribute("aria-checked", String(prefs.chips));
+      prefChips.className = "relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest " + (prefs.chips ? "bg-forest" : "bg-ink/25");
+      const knob = prefChips.querySelector("[data-knob]");
+      if (knob) knob.className = "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform " + (prefs.chips ? "translate-x-5" : "translate-x-0");
+    }
+    function setPop(open: boolean) {
+      if (!pop || !gear) return;
+      pop.hidden = !open;
+      gear.setAttribute("aria-expanded", String(open));
+    }
+    gear?.addEventListener("click", () => setPop(!!pop && pop.hidden));
+    document.addEventListener("click", (e) => {
+      if (!pop || pop.hidden) return;
+      const t = e.target as Node;
+      if (!pop.contains(t) && !(gear && gear.contains(t))) setPop(false);
+    });
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && pop && !pop.hidden) { setPop(false); gear?.focus(); }
+    });
+    prefChips?.addEventListener("click", () => {
+      prefs = { ...prefs, chips: !prefs.chips };
+      writePrefs(prefs);
+      syncPrefUi();
+      renderChips();
+    });
+    forgetBtn?.addEventListener("click", () => { clearTopics(); renderChips(); });
+    syncPrefUi();
+
+    // ---------- clear ----------
+    clearBtn?.addEventListener("click", () => {
+      entries.length = 0;
+      cur = -1;
+      view.textContent = "";
+      countEl.textContent = "";
+      panel.hidden = true;
+      input.value = "";
+      setStatus("");
+      renderChips();
+      syncClear();
+    });
+
+    // ---------- compare two homes ----------
+    function syncOptions() {
+      select2.querySelectorAll("option").forEach((o) => { o.disabled = o.value === slug; });
+      if (select) select.querySelectorAll("option").forEach((o) => { o.disabled = !!slug2 && o.value === slug2; });
+    }
+    function openCompare(focus: boolean) {
+      if (!slug2) {
+        const other = Array.from(select2.options).find((o) => o.value !== slug);
+        slug2 = other ? other.value : "";
+        select2.value = slug2;
+      }
+      cmpRow.hidden = false;
+      cmpAdd.hidden = true;
+      syncOptions();
+      if (focus) select2.focus();
+    }
+    function closeCompare() {
+      slug2 = "";
+      cmpRow.hidden = true;
+      cmpAdd.hidden = false;
+      syncOptions();
+    }
+    cmpAdd.addEventListener("click", () => openCompare(true));
+    cmpRemove.addEventListener("click", () => { closeCompare(); cmpAdd.focus(); });
+
+    function renderAnswer(col: HTMLElement, a: Answer, narrow = false) {
       const card = el("div", "rounded-2xl bg-white p-4 shadow-soft sm:p-5");
       card.appendChild(el("h3", "font-display text-xl text-ink", a.title));
       card.appendChild(el("p", "mt-1.5 text-[15px] leading-relaxed text-ink-soft", a.text));
       if (a.facts && a.facts.length) {
-        const grid = el("div", "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2");
+        const grid = el("div", narrow ? "mt-4 grid grid-cols-1 gap-2.5" : "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2");
         for (const f of a.facts) {
           const fc = el("div", "min-w-0 rounded-xl bg-paper px-3.5 py-2.5");
           fc.appendChild(el("div", "text-xs text-muted", f.label));
@@ -279,11 +423,12 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       view.textContent = "";
       view.appendChild(entries[cur].el);
       view.scrollTop = 0;
-      countEl.textContent = `${cur + 1} of ${entries.length}`;
+      countEl.textContent = (cur + 1) + " of " + entries.length;
       prevBtn.disabled = cur === 0;
       nextBtn.disabled = cur === entries.length - 1;
       panel.hidden = false;
       renderChips();
+      syncClear();
     }
     prevBtn.addEventListener("click", () => show(cur - 1));
     nextBtn.addEventListener("click", () => show(cur + 1));
@@ -296,51 +441,94 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       busy = b;
       send.disabled = b;
       if (select) select.disabled = b;
+      select2.disabled = b;
       chipsEl.querySelectorAll("button").forEach((c) => { (c as HTMLButtonElement).disabled = b; });
     }
 
-    async function ask(q: string, topic: string | null = null, pushedSlug: string = slug) {
+    function addressTag(s: string) {
+      // Every answer says which home it is for, so comparing is never confusing.
+      const tag = el("p", "flex items-center gap-1.5 text-sm font-semibold text-forest");
+      tag.innerHTML = PIN;
+      tag.appendChild(document.createTextNode(streets[s] || ""));
+      return tag;
+    }
+
+    async function ask(q: string, topic: string | null = null, rerun = false) {
       q = (q || "").trim();
       if (!q || busy) return;
+      // "Compare neighborhoods" with only one home: open the second home slot right there.
+      if (topic === "compare" && !slug2 && !rerun) { openCompare(true); return; }
+      const slugs = slug2 ? [slug, slug2] : [slug];
+      const two = slugs.length === 2;
+      // With two homes, the Compare chip lines up both homes' summaries.
+      const reqTopic = two && topic === "compare" ? "summary" : topic;
+      const reqQ = reqTopic !== topic ? CHIP.summary[1] : q;
       setBusy(true);
       setStatus("");
       const isTyped = !topic;
       input.value = "";
       const wrapEl = el("div", "flex flex-col gap-3");
-      // Every answer says which home it is for, so comparing is never confusing.
-      const tag = el("p", "flex items-center gap-1.5 text-sm font-semibold text-forest");
-      tag.innerHTML = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-      tag.appendChild(document.createTextNode(streets[pushedSlug] || ""));
-      wrapEl.appendChild(tag);
-      if (isTyped) wrapEl.appendChild(el("p", "self-start rounded-2xl rounded-bl-sm bg-forest px-4 py-2.5 text-[15px] text-white [overflow-wrap:anywhere]", q));
-      const col = el("div", "flex flex-col gap-3");
-      const pending = el("p", "text-sm text-muted", "Looking that up…");
-      col.appendChild(pending);
-      wrapEl.appendChild(col);
-      entries.push({ el: wrapEl, slug: pushedSlug, topic, q });
+      const bubble = () => el("p", "self-start rounded-2xl rounded-bl-sm bg-forest px-4 py-2.5 text-[15px] text-white [overflow-wrap:anywhere]", q);
+      const cols: { s: string; col: HTMLElement; pending: HTMLElement }[] = [];
+      if (two) {
+        if (isTyped) wrapEl.appendChild(bubble());
+        const grid = el("div", "grid grid-cols-1 gap-4 @xl:grid-cols-2");
+        grid.setAttribute("data-compare", "");
+        for (const s of slugs) {
+          const box = el("div", "flex min-w-0 flex-col gap-3");
+          box.appendChild(addressTag(s));
+          const col = el("div", "flex flex-col gap-3");
+          const pending = el("p", "text-sm text-muted", "Looking that up…");
+          col.appendChild(pending);
+          box.appendChild(col);
+          grid.appendChild(box);
+          cols.push({ s, col, pending });
+        }
+        wrapEl.appendChild(grid);
+      } else {
+        wrapEl.appendChild(addressTag(slugs[0]));
+        if (isTyped) wrapEl.appendChild(bubble());
+        const col = el("div", "flex flex-col gap-3");
+        const pending = el("p", "text-sm text-muted", "Looking that up…");
+        col.appendChild(pending);
+        wrapEl.appendChild(col);
+        cols.push({ s: slugs[0], col, pending });
+      }
+      entries.push({ el: wrapEl, slug, slug2: two ? slug2 : "", topic, q });
       show(entries.length - 1);
       try {
-        const r = await fetch("/api/ask", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(topic ? { question: q, listing: pushedSlug, topic } : { question: q, listing: pushedSlug }),
-        });
-        const j = await r.json().catch(() => ({}));
-        pending.remove();
-        if (!r.ok || !j.answers) {
-          renderAnswer(col, { title: "Something went wrong", text: j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] });
-        } else {
-          (j.answers as Answer[]).forEach((a) => renderAnswer(col, a));
-          if (!j.compliant) {
-            const topics = topic ? [topic] : Array.isArray(j.topics)
-              ? (j.topics as string[]).filter((t) => TOPIC_IDS.includes(t))
-              : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
-            remember(q, topics);
+        const results = await Promise.all(cols.map(async (c) => {
+          try {
+            const r = await fetch("/api/ask", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(reqTopic ? { question: reqQ, listing: c.s, topic: reqTopic } : { question: reqQ, listing: c.s }),
+            });
+            const j = await r.json().catch(() => ({}));
+            return { r, j } as { r: Response; j: any } | null;
+          } catch {
+            return null;
           }
-        }
-      } catch {
-        pending.remove();
-        renderAnswer(col, { title: "Something went wrong", text: "We couldn't reach the neighborhood service. Check your connection and try again.", facts: [] });
+        }));
+        let remembered = false;
+        results.forEach((res, i) => {
+          const { col, pending } = cols[i];
+          pending.remove();
+          if (!res) {
+            renderAnswer(col, { title: "Something went wrong", text: "We couldn't reach the neighborhood service. Check your connection and try again.", facts: [] }, two);
+          } else if (!res.r.ok || !res.j.answers) {
+            renderAnswer(col, { title: "Something went wrong", text: res.j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] }, two);
+          } else {
+            (res.j.answers as Answer[]).forEach((a) => renderAnswer(col, a, two));
+            if (!res.j.compliant && !remembered) {
+              remembered = true;
+              const topics = topic ? [topic] : Array.isArray(res.j.topics)
+                ? (res.j.topics as string[]).filter((t) => TOPIC_IDS.includes(t))
+                : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
+              remember(q, topics);
+            }
+          }
+        });
       } finally {
         setBusy(false);
         renderChips();
@@ -351,13 +539,16 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
 
     // Switching homes while reading a briefing: fetch the same briefing for the
-    // new home, so the buyer can flip between homes (and the arrows) to compare.
-    select?.addEventListener("change", () => {
-      slug = select.value;
+    // new home(s), so the buyer can flip between homes to compare.
+    function rerunLast() {
       const last = entries[cur];
-      if (last && !busy) ask(last.q, last.topic, slug);
-    });
+      if (last && !busy) ask(last.q, last.topic, true);
+    }
+    select?.addEventListener("change", () => { slug = select.value; syncOptions(); rerunLast(); });
+    select2.addEventListener("change", () => { slug2 = select2.value; syncOptions(); rerunLast(); });
 
+    syncOptions();
     renderChips();
+    syncClear();
   });
 </script>

@@ -2,6 +2,15 @@
 //
 //   <script src="https://dreamneighborhoodrealty.com/embed/ask.js" async></script>
 //
+// Optional settings, set on the script tag (all default to on; "false", "0",
+// "no" or "off", in any case, turn one off):
+//   data-chips="false"        hide the topic chips
+//   data-auto-detect="false"  don't read the address from the host page
+//                             (a data-address on the tag is still honoured;
+//                             otherwise the buyer types the address)
+//   data-controls="false"     hide chips, the settings gear and the Clear
+//                             button (data-show-controls works too)
+//
 // Finds the listing address on the host page with Dream Neighborhood's own
 // address detector (vendored verbatim, v7), then renders an "ask about this
 // home" box inside a Shadow DOM so host-page CSS can't leak in or out.
@@ -81,7 +90,40 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .pending i:nth-of-type(2) { animation-delay: .15s; } .pending i:nth-of-type(3) { animation-delay: .3s; }
 .foot { border-top: 1px solid rgba(20,32,29,.08); padding: 10px 20px; font-size: 11px; color: #6b7a72; }
 .foot a { color: #3b5550; }
-@media (max-width: 520px) { .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
+.dn { container-type: inline-size; }
+.head { position: relative; }
+.hl { flex: 1 1 220px; min-width: 0; }
+.tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tbtn { height: 34px; min-width: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.tbtn.gear { padding: 0; width: 34px; color: #3b5550; }
+.tbtn:hover:not(:disabled) { border-color: #3b5550; color: #3b5550; }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.tbtn:focus-visible, .sw:focus-visible, .plus:focus-visible, .xb:focus-visible, .forget:focus-visible, .link:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.pop { position: absolute; right: 20px; top: 62px; z-index: 5; width: min(272px, calc(100% - 32px)); background: #fff; border: 1px solid rgba(20,32,29,.12); border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(20,32,29,.5); padding: 14px 16px; }
+.poph { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #14201d; }
+.pref { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #38463f; }
+.sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; border: 0; padding: 0; background: #3b5550; cursor: pointer; transition: background .15s; }
+.sw[aria-checked=false] { background: rgba(20,32,29,.25); }
+.sw i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.sw[aria-checked=true] i { transform: translateX(18px); }
+.forget { margin-top: 12px; border: 0; background: none; padding: 0; font-size: 12px; color: #6b7a72; text-decoration: underline; cursor: pointer; }
+.forget:hover { color: #3b5550; }
+.addrline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.link { border: 0; background: none; padding: 0; font-size: 12px; color: #6b7a72; text-decoration: underline; cursor: pointer; margin-top: 4px; }
+.link:hover { color: #3b5550; }
+.plus { margin-top: 8px; border: 1px dashed rgba(20,32,29,.28); background: none; color: #3b5550; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.plus:hover { border-color: #3b5550; }
+.xb { flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #6b7a72; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
+.xb:hover { border-color: #3b5550; color: #3b5550; }
+.cmpform { margin-top: 8px; padding: 3px 4px 3px 14px; gap: 6px; }
+.cmpform input[type=text] { font-size: 14px; padding: 6px 0; }
+.cmpform .send { width: 30px; height: 30px; }
+.chip.on { background: #3b5550; border-color: #3b5550; color: #fff; }
+.cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.colw { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tag { margin: 0; font-size: 13px; font-weight: 600; color: #3b5550; }
+@container (min-width: 600px) { .cols { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .pop { right: 16px; } .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
 @media (prefers-reduced-motion: reduce) { .pending i { animation: none; } }
 `;
 
@@ -161,11 +203,28 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     writeTopics(data);
   }
 
+  // ---------- settings (set on the script tag or the [data-dn-ask] element) ----------
+  // Each defaults to on. "false", "0", "no" or "off" (any case) turn one off.
+  const OFF_RE = /^(false|0|no|off)$/i;
+
   // ---------- mount point ----------
   // Manual override + placement: <div data-dn-ask data-address="…"></div>,
   // or data-address="…" on the script tag. With neither, we render right
-  // after the script tag and auto-detect.
+  // after the script tag and auto-detect (unless data-auto-detect="false").
   const container = document.querySelector("[data-dn-ask]");
+  function flag(names) {
+    for (const holder of [container, script]) {
+      if (!holder) continue;
+      for (const n of names) {
+        if (holder.hasAttribute(n)) return !OFF_RE.test((holder.getAttribute(n) || "").trim());
+      }
+    }
+    return true;
+  }
+  const FLAG_CHIPS = flag(["data-chips"]);
+  const FLAG_AUTO = flag(["data-auto-detect"]);
+  const FLAG_CONTROLS = flag(["data-controls", "data-show-controls"]);
+
   let host;
   if (container) {
     host = container;
@@ -176,57 +235,94 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   const manual = ((container && container.getAttribute("data-address")) || (script && script.getAttribute("data-address")) || "").trim();
 
+  // Buyer preferences, kept in this browser only. Add new ones here later.
+  const PREFS_KEY = "dn_ask_prefs";
+  function readPrefs() {
+    try {
+      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      return { chips: !(o && o.chips === false) };
+    } catch (e) { return { chips: true }; }
+  }
+  function writePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ v: 1, chips: p.chips })); } catch (e) {} }
+  let prefs = readPrefs();
+  // Chips show only when the site allows them, controls are on, and the buyer hasn't switched them off.
+  const chipsOn = () => FLAG_CHIPS && FLAG_CONTROLS && prefs.chips;
+  const hasGear = FLAG_CONTROLS && FLAG_CHIPS;
+
   const root = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = CSS;
   const wrap = h("div", "dn");
   root.append(style, wrap);
 
-  wrap.innerHTML = `
-  <section class="card" aria-labelledby="t">
-    <div class="head">
-      <div>
-        <span class="eyebrow">${ICON_SPARK} Dream Neighborhood Data</span>
-        <h2 id="t">Ask about this home or neighborhood</h2>
-        <p class="addr" data-addr>Looking for the address on this page…</p>
-      </div>
-    </div>
-    <div class="body">
-      <form data-form>
-        <label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>
-        <input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />
-        <button class="send" type="submit" aria-label="Send question" title="Send" data-send>${ICON_SEND}</button>
-      </form>
-      <p class="hint">Ask anything about this home or neighborhood.</p>
-      <div class="chips" data-chips hidden></div>
-      <p class="status" data-status hidden></p>
-      <div class="panel" data-panel hidden>
-        <div class="nav">
-          <button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">${ICON_PREV}</button>
-          <span class="count" data-count aria-live="polite"></span>
-          <button type="button" data-next aria-label="Newer answer" title="Newer answer">${ICON_NEXT}</button>
-        </div>
-        <div class="view" data-view aria-live="polite" tabindex="0"></div>
-      </div>
-    </div>
-    <div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API. Prototype.</div>
-  </section>`;
+  const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+  const tools = FLAG_CONTROLS
+    ? '<div class="tools"><button type="button" class="tbtn" data-clear disabled title="Clear the current answer">Clear</button>' +
+      (hasGear ? '<button type="button" class="tbtn gear" data-gear aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false">' + ICON_GEAR + '</button>' : "") +
+      '</div>' +
+      (hasGear
+        ? '<div class="pop" data-pop hidden role="dialog" aria-label="Preferences"><p class="poph">Preferences</p>' +
+          '<div class="pref"><span>Show topic chips</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref-chips><i></i></button></div>' +
+          '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
+        : "")
+    : "";
+
+  wrap.innerHTML =
+    '<section class="card" aria-labelledby="t">' +
+    '<div class="head"><div class="hl">' +
+    '<span class="eyebrow">' + ICON_SPARK + ' Dream Neighborhood Data</span>' +
+    '<h2 id="t">Ask about this home or neighborhood</h2>' +
+    '<div class="addrline"><p class="addr" data-addr>' + (FLAG_AUTO || manual ? "Looking for the address on this page…" : "Enter the home\'s address to get started.") + '</p>' +
+    '<button type="button" class="link" data-change hidden>change</button></div>' +
+    '<button type="button" class="plus" data-cmp-add hidden title="Compare with another address">+ Compare</button>' +
+    '<form class="cmpform" data-cmp-form hidden><label for="q2" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Second address</label>' +
+    '<input id="q2" type="text" data-cmp-input maxlength="200" autocomplete="off" placeholder="Address to compare with…" />' +
+    '<button class="send" type="submit" aria-label="Add address to compare" title="Add">' + ICON_SEND + '</button>' +
+    '<button type="button" class="xb" data-cmp-cancel aria-label="Cancel" title="Cancel">&times;</button></form>' +
+    '<div class="addrline" data-addr2 hidden style="margin-top:8px"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
+    '<button type="button" class="xb" data-cmp-remove aria-label="Remove second address" title="Remove second address">&times;</button></div>' +
+    '</div>' + tools + '</div>' +
+    '<div class="body">' +
+    '<form data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
+    '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />' +
+    '<button class="send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
+    '<p class="hint" data-hint>Ask anything about this home or neighborhood.</p>' +
+    '<div class="chips" data-chips hidden></div>' +
+    '<p class="status" data-status hidden></p>' +
+    '<div class="panel" data-panel hidden><div class="nav">' +
+    '<button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">' + ICON_PREV + '</button>' +
+    '<span class="count" data-count aria-live="polite"></span>' +
+    '<button type="button" data-next aria-label="Newer answer" title="Newer answer">' + ICON_NEXT + '</button></div>' +
+    '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
+    '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API. Prototype.</div>' +
+    '</section>';
 
   const $ = (sel) => root.querySelector(sel);
-  const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]");
+  const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]"), hint = $("[data-hint]");
   const chips = $("[data-chips]"), statusEl = $("[data-status]");
   const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
-  if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) input.placeholder = "Ask about this home…";
+  const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
+  const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
+  const clearBtn = $("[data-clear]"), gear = $("[data-gear]"), pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
+  const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
+  const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
+  input.placeholder = PLACEHOLDER;
 
   let address = "";
+  let address2 = "";
   let busy = false;
   let ready = false;
+  let needAddress = false;
+  const entries = []; // [{ el, topic, q }], oldest first
+  let current = -1;
 
   function setStatus(msg, err) {
     statusEl.hidden = !msg;
     statusEl.textContent = msg || "";
     statusEl.className = "status" + (err ? " err" : "");
   }
+  const looksLikeAddress = (v) => v.length >= 6 && /\d/.test(v);
+  const ADDR_HELP = "Please enter a street address, for example 123 Main St, City, ST 12345.";
 
   // ---------- question chips: same words on every listing, no address ----------
   // [label, question]. Each chip asks /api/ask for its briefing by name, so a
@@ -252,14 +348,17 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   function renderChips() {
     chips.textContent = "";
-    const { asked, order } = chipOrder();
+    if (!chipsOn() || !ready) { chips.hidden = true; return; }
+    const { order } = chipOrder();
     const shown = showAll ? order : order.slice(0, CHIPS_SHOWN);
     chips.setAttribute("data-order", order.join(","));
+    const activeTopic = entries[current] ? entries[current].topic : null;
     for (const id of shown) {
       const [label, q] = CHIP[id];
-      const c = h("button", "chip", label);
+      const c = h("button", activeTopic === id ? "chip on" : "chip", label);
       c.type = "button";
       c.setAttribute("data-topic", id);
+      c.setAttribute("aria-pressed", String(activeTopic === id));
       c.disabled = busy;
       c.addEventListener("click", () => ask(q, id));
       chips.appendChild(c);
@@ -272,30 +371,63 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
       chips.appendChild(more);
     }
-    if (asked.length) {
-      const clr = h("button", "clear", "clear");
-      clr.type = "button";
-      clr.title = "Forget the topics you've asked about on this site";
-      clr.setAttribute("aria-label", "Clear remembered questions");
-      clr.addEventListener("click", () => { clearTopics(); renderChips(); });
-      chips.appendChild(clr);
-    }
     chips.hidden = false;
   }
 
-  // ---------- address: manual override first, else the DN detector ----------
+  // ---------- settings gear ----------
+  function syncPrefUi() { if (prefChips) prefChips.setAttribute("aria-checked", String(prefs.chips)); }
+  function setPop(open) {
+    if (!pop || !gear) return;
+    pop.hidden = !open;
+    gear.setAttribute("aria-expanded", String(open));
+  }
+  if (gear) {
+    gear.addEventListener("click", () => setPop(pop.hidden));
+    document.addEventListener("click", (e) => {
+      if (pop.hidden) return;
+      const path = e.composedPath ? e.composedPath() : [];
+      if (!path.includes(pop) && !path.includes(gear)) setPop(false);
+    });
+    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { setPop(false); gear.focus(); } });
+    prefChips.addEventListener("click", () => { prefs = { chips: !prefs.chips }; writePrefs(prefs); syncPrefUi(); renderChips(); });
+    forgetBtn.addEventListener("click", () => { clearTopics(); renderChips(); });
+    syncPrefUi();
+  }
+
+  // ---------- address: manual override first, else the DN detector, else the buyer types it ----------
   function setAddress(a, how) {
     address = a;
     ready = true;
+    needAddress = false;
     addrEl.textContent = "";
     const b = h("b", "", a);
     addrEl.append("Asking about ", b, how === "manual" ? " (set by the site)" : "");
+    changeBtn.hidden = how !== "typed";
+    hint.textContent = "Ask anything about this home or neighborhood.";
+    input.placeholder = PLACEHOLDER;
     input.disabled = false;
+    setStatus("");
+    cmpAdd.hidden = !!address2 || !cmpForm.hidden;
+    renderChips();
+  }
+  function wantAddress() {
+    needAddress = true;
+    ready = false;
+    address = "";
+    addrEl.textContent = "Enter the home's address to get started.";
+    changeBtn.hidden = true;
+    hint.textContent = "Type the street address, then ask your question.";
+    input.placeholder = ADDR_PLACEHOLDER;
+    input.disabled = false;
+    cmpAdd.hidden = true;
+    closeCompareUi();
     renderChips();
   }
   input.disabled = true;
   if (manual) {
     setAddress(manual, "manual");
+  } else if (!FLAG_AUTO) {
+    wantAddress();
   } else {
     detectPageAddress().then((r) => {
       window.__dnAskDetected = { address: r.address, source: r.source, found: r.found, waitedMs: r.waitedMs };
@@ -307,6 +439,41 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       }
     });
   }
+  changeBtn.addEventListener("click", () => { wantAddress(); input.value = ""; input.focus(); });
+
+  // ---------- compare two addresses ----------
+  function closeCompareUi() { cmpForm.hidden = true; cmpInput.value = ""; }
+  function openCompare(focus) {
+    if (!ready) return;
+    cmpAdd.hidden = true;
+    cmpForm.hidden = false;
+    if (focus) cmpInput.focus();
+  }
+  function setAddress2(a) {
+    address2 = a;
+    closeCompareUi();
+    addr2Text.textContent = a;
+    addr2Row.hidden = false;
+    cmpAdd.hidden = true;
+    setStatus("");
+    const last = entries[current];
+    if (last && !busy) ask(last.q, last.topic, true);
+  }
+  cmpAdd.addEventListener("click", () => openCompare(true));
+  cmpCancel.addEventListener("click", () => { closeCompareUi(); cmpAdd.hidden = !ready; cmpAdd.focus(); });
+  cmpRemove.addEventListener("click", () => {
+    address2 = "";
+    addr2Row.hidden = true;
+    cmpAdd.hidden = !ready;
+    cmpAdd.focus();
+  });
+  cmpForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = cmpInput.value.trim();
+    if (!looksLikeAddress(v)) { setStatus(ADDR_HELP, true); return; }
+    if (v.toLowerCase() === address.toLowerCase()) { setStatus("Pick a different address to compare.", true); return; }
+    setAddress2(v);
+  });
 
   // ---------- rendering (same answer card as the live tab, minus tool labels) ----------
   function renderAnswer(col, a) {
@@ -348,18 +515,19 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
 
   // ---------- one answer at a time, with arrows ----------
-  const entries = []; // [{ el }], oldest first
-  let current = -1;
+  function syncClear() { if (clearBtn) clearBtn.disabled = entries.length === 0; }
   function show(i) {
     if (!entries.length) return;
     current = Math.max(0, Math.min(entries.length - 1, i));
     view.textContent = "";
     view.appendChild(entries[current].el);
     view.scrollTop = 0;
-    countEl.textContent = `${current + 1} of ${entries.length}`;
+    countEl.textContent = (current + 1) + " of " + entries.length;
     prevBtn.disabled = current === 0;
     nextBtn.disabled = current === entries.length - 1;
     panel.hidden = false;
+    renderChips();
+    syncClear();
   }
   prevBtn.addEventListener("click", () => show(current - 1));
   nextBtn.addEventListener("click", () => show(current + 1));
@@ -367,6 +535,19 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
     if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
   });
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      entries.length = 0;
+      current = -1;
+      view.textContent = "";
+      countEl.textContent = "";
+      panel.hidden = true;
+      input.value = "";
+      setStatus("");
+      renderChips();
+      syncClear();
+    });
+  }
 
   function setBusy(b) {
     busy = b;
@@ -374,52 +555,100 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     chips.querySelectorAll(".chip").forEach((c) => { c.disabled = b; });
   }
 
-  async function ask(q, topic) {
+  async function ask(q, topic, rerun) {
     q = (q || "").trim();
     if (!q || busy || !ready) return;
+    // "Compare neighborhoods" with one address: open the second address box right there.
+    if (topic === "compare" && !address2 && !rerun) { openCompare(true); return; }
+    const addrs = address2 ? [address, address2] : [address];
+    const two = addrs.length === 2;
+    // With two addresses, the Compare chip lines up both homes' summaries.
+    const reqTopic = two && topic === "compare" ? "summary" : topic;
+    const reqQ = reqTopic !== topic ? CHIP.summary[1] : q;
     setBusy(true);
     input.value = "";
     setStatus("");
     const el = h("div");
     el.style.cssText = "display:flex;flex-direction:column;gap:8px";
     el.appendChild(h("div", "q", q));
-    const col = h("div");
-    col.style.cssText = "display:flex;flex-direction:column;gap:8px";
-    const pending = h("div", "a");
-    const pe = h("span", "pending");
-    pe.innerHTML = "<span>Looking that up</span><i>●</i><i>●</i><i>●</i>";
-    pending.appendChild(pe);
-    col.appendChild(pending);
-    el.appendChild(col);
-    entries.push({ el });
+    const cols = [];
+    const mkPending = () => {
+      const col = h("div");
+      col.style.cssText = "display:flex;flex-direction:column;gap:8px";
+      const pending = h("div", "a");
+      const pe = h("span", "pending");
+      pe.innerHTML = "<span>Looking that up</span><i>●</i><i>●</i><i>●</i>";
+      pending.appendChild(pe);
+      col.appendChild(pending);
+      return { col, pending };
+    };
+    if (two) {
+      const grid = h("div", "cols");
+      grid.setAttribute("data-compare", "");
+      for (const a of addrs) {
+        const cw = h("div", "colw");
+        cw.appendChild(h("p", "tag", a));
+        const p = mkPending();
+        cw.appendChild(p.col);
+        grid.appendChild(cw);
+        cols.push({ a, col: p.col, pending: p.pending });
+      }
+      el.appendChild(grid);
+    } else {
+      const p = mkPending();
+      el.appendChild(p.col);
+      cols.push({ a: addrs[0], col: p.col, pending: p.pending });
+    }
+    entries.push({ el, topic, q });
     show(entries.length - 1);
     try {
-      const r = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(topic ? { question: q, address, topic } : { question: q, address }),
-      });
-      const j = await r.json().catch(() => ({}));
-      pending.remove();
-      if (!r.ok || !j.answers) {
-        renderAnswer(col, { title: "Hmm", text: j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] });
-      } else {
-        j.answers.forEach((a) => renderAnswer(col, a));
-        if (!j.compliant) {
-          const topics = topic ? [topic] : Array.isArray(j.topics)
-            ? j.topics.filter((t) => TOPIC_IDS.includes(t))
-            : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
-          remember(q, topics);
+      const results = await Promise.all(cols.map(async (c) => {
+        try {
+          const r = await fetch(ENDPOINT, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(reqTopic ? { question: reqQ, address: c.a, topic: reqTopic } : { question: reqQ, address: c.a }),
+          });
+          const j = await r.json().catch(() => ({}));
+          return { r, j };
+        } catch (e) { return null; }
+      }));
+      let remembered = false;
+      results.forEach((res, i) => {
+        const { col, pending } = cols[i];
+        pending.remove();
+        if (!res) {
+          renderAnswer(col, { title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] });
+        } else if (!res.r.ok || !res.j.answers) {
+          renderAnswer(col, { title: "Hmm", text: res.j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] });
+        } else {
+          res.j.answers.forEach((a) => renderAnswer(col, a));
+          // Only sites that show chips keep the remembered-topics cookie.
+          if (!res.j.compliant && !remembered && FLAG_CHIPS && FLAG_CONTROLS) {
+            remembered = true;
+            const topics = topic ? [topic] : Array.isArray(res.j.topics)
+              ? res.j.topics.filter((t) => TOPIC_IDS.includes(t))
+              : TOPIC_IDS.filter((t) => TOPIC_RE[t].test(q));
+            remember(q, topics);
+          }
         }
-      }
-    } catch (e) {
-      pending.remove();
-      renderAnswer(col, { title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] });
+      });
     } finally {
       setBusy(false);
+      renderChips();
       if (entries[current] && entries[current].el === el) view.scrollTop = 0;
     }
   }
 
-  form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (needAddress) {
+      const v = input.value.trim();
+      if (!looksLikeAddress(v)) { setStatus(ADDR_HELP, true); return; }
+      input.value = "";
+      setAddress(v, "typed");
+      return;
+    }
+    ask(input.value);
+  });
 })();
