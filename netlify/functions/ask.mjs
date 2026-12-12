@@ -304,7 +304,7 @@ function summaryAnswer(nb) {
   const c = nb?.census;
   return {
     tool: "get_census", title: "Summary",
-    text: c ? "The headline numbers for the census tract around this home, matching the Summary panel in the Dream Neighborhood widget. Tap a topic below for the full briefing." : "No census summary for this address. Tap a topic below for the full briefing.",
+    text: c ? "The headline numbers for the census tract around this home. Tap a topic chip for the full briefing." : "No census summary for this address. Tap a topic chip for the full briefing.",
     facts: [
       { label: "Household income", value: val(c?.median_household_income, money) },
       { label: "Median home price", value: val(c?.median_home_price_owner_occupied, money) },

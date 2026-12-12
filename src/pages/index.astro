@@ -2,13 +2,14 @@
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
 import PropertyCard from "../components/PropertyCard.astro";
+import AskNeighborhood from "../components/AskNeighborhood.astro";
 import { properties } from "../data/properties.js";
 import { stats, propertyTypes, testimonials, articles, site } from "../data/site.js";
 
 const featured = properties.filter((p) => p.featured).slice(0, 3);
 const latest = properties.slice(0, 6);
 ---
-<Base>
+<Base disablePopup={true}>
   <!-- HERO -->
   <section class="relative overflow-hidden">
     <div class="container-page grid items-center gap-10 py-14 lg:grid-cols-2 lg:py-20">
@@ -76,6 +77,13 @@ const latest = properties.slice(0, 6);
     </div>
   </section>
 
+  <!-- ASK DREAM NEIGHBORHOOD -->
+  <section class="border-y border-ink/8 bg-cream" id="ask">
+    <div class="container-page py-12 sm:py-16">
+      <AskNeighborhood heading="Ask about any neighborhood" subheading="Pick a home, tap a topic, or ask a question in your own words." />
+    </div>
+  </section>
+
   <!-- FEATURED -->
   <section class="container-page py-14">
     <div class="flex flex-wrap items-end justify-between gap-4" data-reveal>
@@ -100,9 +108,8 @@ const latest = properties.slice(0, 6);
         </h2>
         <p class="mt-5 max-w-xl text-paper/70">
           Buyers rank neighborhood quality as their #1 priority — so we surface it
-          everywhere. Open any listing and a neighborhood button appears in the corner.
-          One click reveals schools, crime, commute times, market trends, points of
-          interest, and 30+ more hyperlocal data points, without ever leaving our site.
+          everywhere. Open any listing, tap a topic, and see schools, crime, home prices,
+          flood and fire risk, nearby places, and more, without ever leaving our site.
         </p>
         <ul class="mt-7 grid gap-3 sm:grid-cols-2">
           {[
@@ -110,8 +117,8 @@ const latest = properties.slice(0, 6);
             ["building", "Schools & education"],
             ["trending", "Market trends"],
             ["pin", "Points of interest"],
-            ["users", "Population & demographics"],
-            ["arrowUpRight", "Commute calculator"],
+            ["wave", "Flood & fire risk"],
+            ["layers", "Similar neighborhoods"],
           ].map(([icon, label]) => (
             <li class="flex items-center gap-3 text-sm text-paper/85">
               <span class="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-forest-light"><Icon name={icon} class="h-4 w-4" /></span>

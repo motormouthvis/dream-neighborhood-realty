@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
+import AskNeighborhood from "../components/AskNeighborhood.astro";
 
 const capabilities = [
   ["shield", "Crime & safety", "Local crime trends and safety scores by area."],
@@ -26,6 +27,10 @@ const capabilities = [
         all without ever leaving the site.
       </p>
     </div>
+  </section>
+
+  <section class="container-page pt-10">
+    <AskNeighborhood heading="Ask about any neighborhood" subheading="Pick a home, tap a topic, or ask a question in your own words." />
   </section>
 
   <!-- Dream Neighborhood embed: container + inline script only (no popup on this page). -->
