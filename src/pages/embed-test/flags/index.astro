@@ -1,0 +1,61 @@
+---
+// Unlisted: every partner setting side by side, so each can be tried by hand.
+// Each box is a separate page in a frame, exactly as a partner site would run it.
+import { cases, snippet } from "../../../data/embedCases.js";
+const origin =
+  process.env.CONTEXT && process.env.CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL
+    ? process.env.DEPLOY_PRIME_URL
+    : "https://dreamneighborhoodrealty.com";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Ask Dream Neighborhood: partner settings test page</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin:0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#14201d; background:#faf8f3; }
+      .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 56px; }
+      h1 { font-size: 26px; margin: 0 0 6px; }
+      .lead { color:#38463f; max-width: 52rem; }
+      table { border-collapse: collapse; margin: 16px 0 28px; font-size: 14px; background:#fff; }
+      th, td { border: 1px solid rgba(20,32,29,.15); padding: 8px 12px; text-align: left; vertical-align: top; }
+      .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 24px; }
+      section { background:#fff; border:1px solid rgba(20,32,29,.12); border-radius: 16px; padding: 16px; }
+      section h2 { font-size: 18px; margin: 0 0 4px; }
+      section p { margin: 0 0 8px; color:#38463f; font-size: 14px; }
+      code { display:block; background:#f1ece1; padding:8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin-bottom: 10px; }
+      iframe { width: 100%; height: 760px; border: 1px solid rgba(20,32,29,.12); border-radius: 12px; background:#fff; }
+      a { color:#3b5550; }
+      @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Ask Dream Neighborhood: partner settings</h1>
+      <p class="lead">A partner adds one line. Three optional settings go on that same tag. All default to on, so the plain line behaves exactly as before. Each box below is a separate partner-style page. Try typing a question, switching the gear, and Clear in each.</p>
+      <p class="lead"><code data-snippet-base>{snippet({}, "https://dreamneighborhoodrealty.com/embed/ask.js")}</code></p>
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Turn it off with</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code style="margin:0;display:inline">data-chips</code></td><td>on</td><td>false, 0, no, off</td><td>Shows or hides the topic chips (and the gear that switches them).</td></tr>
+          <tr><td><code style="margin:0;display:inline">data-auto-detect</code></td><td>on</td><td>false, 0, no, off</td><td>Reads the home's address from the page. Off: the buyer types it, or the site sets data-address.</td></tr>
+          <tr><td><code style="margin:0;display:inline">data-controls</code></td><td>on</td><td>false, 0, no, off</td><td>Shows or hides chips, the settings gear and the Clear button together.</td></tr>
+        </tbody>
+      </table>
+      <div class="grid">
+        {cases.map((c) => (
+          <section data-case={c.slug}>
+            <h2>{c.title}</h2>
+            <p>{c.note}</p>
+            <code>{snippet(c.attrs, "https://dreamneighborhoodrealty.com/embed/ask.js")}</code>
+            <iframe src={origin + "/embed-test/flags/" + c.slug + "/"} title={c.title} loading="lazy"></iframe>
+            <p><a href={"/embed-test/flags/" + c.slug + "/"}>Open on its own page</a></p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </body>
+</html>

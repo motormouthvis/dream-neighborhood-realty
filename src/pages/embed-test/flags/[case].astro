@@ -1,0 +1,52 @@
+---
+// Unlisted: a stand-in for a partner's listing page, carrying one flag setting.
+// Same look as /embed-test/ (its own styles, hostile global CSS) so the box is
+// proven isolated. The address is on the page (title, heading, text) so we can
+// see whether auto-detect reads it.
+import { cases, snippet } from "../../../data/embedCases.js";
+export function getStaticPaths() {
+  return cases.map((c) => ({ params: { case: c.slug }, props: { c } }));
+}
+const { c } = Astro.props;
+const origin =
+  process.env.CONTEXT && process.env.CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL
+    ? process.env.DEPLOY_PRIME_URL
+    : "https://dreamneighborhoodrealty.com";
+const embedSrc = origin + "/embed/ask.js";
+const shown = snippet(c.attrs, "https://dreamneighborhoodrealty.com/embed/ask.js");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>233 Peachtree Street NE, Atlanta, GA 30303 | Condo for Sale | Harbor &amp; Pine Realty</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin:0; font: 16px/1.55 Georgia, "Times New Roman", serif; color:#222; background:#fff; }
+      .top { background:#0f2742; color:#fff; padding: 12px 20px; font: 700 18px/1 "Trebuchet MS", Arial, sans-serif; letter-spacing:.04em; }
+      .wrap { max-width: 760px; margin: 0 auto; padding: 20px; }
+      h1 { font: 700 24px/1.2 "Trebuchet MS", Arial, sans-serif; margin: 0 0 4px; color:#0f2742; }
+      .price { font: 700 20px "Trebuchet MS", Arial, sans-serif; color:#c8102e; }
+      .label { font: 700 12px Arial, sans-serif; letter-spacing:.1em; text-transform:uppercase; color:#555; margin: 18px 0 6px; }
+      code { display:block; background:#f4f1ea; padding:10px 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; color:#222; }
+      /* Hostile-ish global rules, to prove the embed is isolated from host CSS */
+      button, input { font-family: "Comic Sans MS", cursive !important; border-radius: 0 !important; }
+      div, p, span, h2, table, th, td { color: #7a1f1f; letter-spacing: .05em; text-transform: uppercase; }
+    </style>
+  </head>
+  <body>
+    <div class="top">HARBOR &amp; PINE REALTY &middot; test: {c.title}</div>
+    <div class="wrap">
+      <h1>233 Peachtree Street NE, Atlanta, GA 30303</h1>
+      <div class="price">$389,000</div>
+      <p>A bright downtown condo with floor-to-ceiling windows. Welcome to 233 Peachtree Street NE, Atlanta, GA 30303.</p>
+      <p class="label" style="color:#555">{c.note}</p>
+      <p class="label">Snippet on this page</p>
+      <code data-snippet>{shown}</code>
+      <p class="label">The box</p>
+      <script is:inline src={embedSrc} async {...c.attrs}><\/script>
+    </div>
+  </body>
+</html>
