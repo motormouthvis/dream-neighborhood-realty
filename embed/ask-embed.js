@@ -8,8 +8,9 @@
 //   data-auto-detect="false"  don't read the address from the host page
 //                             (a data-address on the tag is still honoured;
 //                             otherwise the buyer types the address)
-//   data-controls="false"     hide chips, the settings gear and the Clear
-//                             button (data-show-controls works too)
+//   data-controls="false"     hide the whole chip bar: Summary/Clear, the topic
+//                             chips and the settings chip (data-show-controls
+//                             works too)
 //
 // Finds the listing address on the host page with Dream Neighborhood's own
 // address detector (vendored verbatim, v7), then renders an "ask about this
@@ -58,7 +59,9 @@ input[type=text]::placeholder { color: #6b7a72; opacity: 1; }
 .hint strong { font-weight: 600; }
 @keyframes pulse { 50% { opacity: .35; } }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-.chip { border: 1px solid rgba(20,32,29,.14); background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 500; color: #38463f; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; line-height: 1; border: 1px solid rgba(20,32,29,.14); background: #fff; border-radius: 999px; padding: 0 12px; font-size: 12px; font-weight: 500; color: #38463f; cursor: pointer; }
+.chip.anchor { min-width: 92px; }
+.chipwrap { position: relative; }
 .chip:hover { border-color: #3b5550; color: #3b5550; }
 .chip:disabled { opacity: .55; cursor: default; }
 .clear { border: 0; background: none; padding: 4px 2px; font-size: 11px; color: #6b7a72; text-decoration: underline; cursor: pointer; }
@@ -93,13 +96,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .dn { container-type: inline-size; }
 .head { position: relative; }
 .hl { flex: 1 1 220px; min-width: 0; }
-.tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.tbtn { height: 34px; min-width: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.tbtn.gear { padding: 0; width: 34px; color: #3b5550; }
-.tbtn:hover:not(:disabled) { border-color: #3b5550; color: #3b5550; }
-.tbtn:disabled { opacity: .4; cursor: default; }
-.tbtn:focus-visible, .sw:focus-visible, .plus:focus-visible, .xb:focus-visible, .forget:focus-visible, .link:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.pop { position: absolute; right: 20px; top: 62px; z-index: 5; width: min(272px, calc(100% - 32px)); background: #fff; border: 1px solid rgba(20,32,29,.12); border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(20,32,29,.5); padding: 14px 16px; }
+.sw:focus-visible, .plus:focus-visible, .xb:focus-visible, .forget:focus-visible, .link:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.pop { position: absolute; left: 0; bottom: 100%; margin-bottom: 8px; z-index: 5; width: min(272px, 100%); background: #fff; border: 1px solid rgba(20,32,29,.12); border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(20,32,29,.5); padding: 14px 16px; }
 .poph { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #14201d; }
 .pref { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #38463f; }
 .sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; border: 0; padding: 0; background: #3b5550; cursor: pointer; transition: background .15s; }
@@ -115,6 +113,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .plus:hover { border-color: #3b5550; }
 .xb { flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #6b7a72; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
 .xb:hover { border-color: #3b5550; color: #3b5550; }
+.go { display: inline-flex; align-items: center; justify-content: center; height: 36px; margin-top: 10px; padding: 0 20px; border-radius: 999px; border: 0; background: #3b5550; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.go:hover:not(:disabled) { background: #2a3e3a; }
+.go:disabled { opacity: .55; cursor: default; }
+.go:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
 .cmpform { margin-top: 8px; padding: 3px 4px 3px 14px; gap: 6px; }
 .cmpform input[type=text] { font-size: 14px; padding: 6px 0; }
 .cmpform .send { width: 30px; height: 30px; }
@@ -123,7 +125,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .colw { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .tag { margin: 0; font-size: 13px; font-weight: 600; color: #3b5550; }
 @container (min-width: 600px) { .cols { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .pop { right: 16px; } .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
+@media (max-width: 520px) { .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
 @media (prefers-reduced-motion: reduce) { .pending i { animation: none; } }
 `;
 
@@ -256,15 +258,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   root.append(style, wrap);
 
   const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
-  const tools = FLAG_CONTROLS
-    ? '<div class="tools"><button type="button" class="tbtn" data-clear disabled title="Clear the current answer">Clear</button>' +
-      (hasGear ? '<button type="button" class="tbtn gear" data-gear aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false">' + ICON_GEAR + '</button>' : "") +
-      '</div>' +
-      (hasGear
-        ? '<div class="pop" data-pop hidden role="dialog" aria-label="Preferences"><p class="poph">Preferences</p>' +
-          '<div class="pref"><span>Show topic chips</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref-chips><i></i></button></div>' +
-          '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
-        : "")
+  const popHtml = hasGear
+    ? '<div class="pop" data-pop hidden role="dialog" aria-label="Preferences"><p class="poph">Preferences</p>' +
+      '<div class="pref"><span>Show topic chips</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref-chips><i></i></button></div>' +
+      '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
     : "";
 
   wrap.innerHTML =
@@ -279,15 +276,16 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<input id="q2" type="text" data-cmp-input maxlength="200" autocomplete="off" placeholder="Address to compare with…" />' +
     '<button class="send" type="submit" aria-label="Add address to compare" title="Add">' + ICON_SEND + '</button>' +
     '<button type="button" class="xb" data-cmp-cancel aria-label="Cancel" title="Cancel">&times;</button></form>' +
-    '<div class="addrline" data-addr2 hidden style="margin-top:8px"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
+    '<div data-addr2 hidden style="margin-top:8px"><div class="addrline"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
     '<button type="button" class="xb" data-cmp-remove aria-label="Remove second address" title="Remove second address">&times;</button></div>' +
-    '</div>' + tools + '</div>' +
+    '<button type="button" class="go" data-cmp-go title="Compare both homes side by side">Compare</button></div>' +
+    '</div></div>' +
     '<div class="body">' +
     '<form data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
     '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />' +
     '<button class="send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
     '<p class="hint" data-hint>Ask anything about this home or neighborhood.</p>' +
-    '<div class="chips" data-chips hidden></div>' +
+    '<div class="chipwrap">' + popHtml + '<div class="chips" data-chips hidden></div></div>' +
     '<p class="status" data-status hidden></p>' +
     '<div class="panel" data-panel hidden><div class="nav">' +
     '<button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">' + ICON_PREV + '</button>' +
@@ -303,7 +301,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
   const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
   const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
-  const clearBtn = $("[data-clear]"), gear = $("[data-gear]"), pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
+  const cmpGo = $("[data-cmp-go]"), pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
@@ -340,37 +338,77 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     compare: ["Compare neighborhoods", "Compare this neighborhood side by side with similar ones."],
   };
   let showAll = false;
-  function chipOrder() {
+  // Chip order is worked out once (most-asked topics first), so chips never rearrange
+  // themselves while the buyer is using the box. Summary lives in the fixed first slot.
+  let topicOrder = null;
+  function computeOrder() {
     const { t } = readTopics();
     const rank = (k) => TOPIC_IDS.indexOf(k);
-    const asked = Object.keys(t).sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
-    return { asked, order: asked.concat(TOPIC_IDS.filter((k) => !asked.includes(k))) };
+    const rest = TOPIC_IDS.filter((k) => k !== "summary");
+    const asked = Object.keys(t).filter((k) => k !== "summary").sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
+    return asked.concat(rest.filter((k) => !asked.includes(k)));
   }
+  function chipOrder() {
+    if (!topicOrder) topicOrder = computeOrder();
+    return { order: topicOrder };
+  }
+
+  // Summary/Clear chip: one fixed slot, first in the bar. It reads "Clear" while an answer
+  // is showing and "Summary" otherwise; a fixed minimum width keeps every chip in place.
+  const anchorBtn = h("button", "chip anchor");
+  anchorBtn.type = "button";
+  anchorBtn.setAttribute("data-anchor", "");
+  const gear = hasGear ? h("button", "chip") : null;
+  if (gear) {
+    gear.type = "button";
+    gear.setAttribute("data-gear", "");
+    gear.setAttribute("aria-label", "Settings");
+    gear.setAttribute("aria-haspopup", "dialog");
+    gear.setAttribute("aria-expanded", "false");
+    gear.innerHTML = ICON_GEAR + "<span>Settings</span>";
+  }
+  function syncAnchor() {
+    const hasAnswer = entries.length > 0;
+    const asClear = hasAnswer || !FLAG_CHIPS;
+    anchorBtn.textContent = asClear ? "Clear" : "Summary";
+    anchorBtn.setAttribute("data-mode", asClear ? "clear" : "summary");
+    anchorBtn.title = asClear ? "Clear the current answer" : "Give me a summary of this neighborhood";
+    anchorBtn.disabled = busy || (asClear && !hasAnswer);
+  }
+  anchorBtn.addEventListener("click", () => {
+    if (anchorBtn.getAttribute("data-mode") === "clear") clearAll();
+    else ask(CHIP.summary[1], "summary");
+  });
   function renderChips() {
     chips.textContent = "";
-    if (!chipsOn() || !ready) { chips.hidden = true; return; }
-    const { order } = chipOrder();
-    const shown = showAll ? order : order.slice(0, CHIPS_SHOWN);
-    chips.setAttribute("data-order", order.join(","));
-    const activeTopic = entries[current] ? entries[current].topic : null;
-    for (const id of shown) {
-      const [label, q] = CHIP[id];
-      const c = h("button", activeTopic === id ? "chip on" : "chip", label);
-      c.type = "button";
-      c.setAttribute("data-topic", id);
-      c.setAttribute("aria-pressed", String(activeTopic === id));
-      c.disabled = busy;
-      c.addEventListener("click", () => ask(q, id));
-      chips.appendChild(c);
+    if (!FLAG_CONTROLS || !ready) { chips.hidden = true; setPop(false); return; }
+    syncAnchor();
+    chips.appendChild(anchorBtn);
+    if (chipsOn()) {
+      const { order } = chipOrder();
+      const shown = showAll ? order : order.slice(0, CHIPS_SHOWN - 1);
+      chips.setAttribute("data-order", ["summary"].concat(order).join(","));
+      const activeTopic = entries[current] ? entries[current].topic : null;
+      for (const id of shown) {
+        const [label, q] = CHIP[id];
+        const c = h("button", activeTopic === id ? "chip on" : "chip", label);
+        c.type = "button";
+        c.setAttribute("data-topic", id);
+        c.setAttribute("aria-pressed", String(activeTopic === id));
+        c.disabled = busy;
+        c.addEventListener("click", () => ask(q, id));
+        chips.appendChild(c);
+      }
+      if (order.length > CHIPS_SHOWN - 1) {
+        const more = h("button", "clear", showAll ? "fewer" : "more");
+        more.type = "button";
+        more.setAttribute("data-more", "");
+        more.setAttribute("aria-expanded", String(showAll));
+        more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
+        chips.appendChild(more);
+      }
     }
-    if (order.length > CHIPS_SHOWN) {
-      const more = h("button", "clear", showAll ? "fewer" : "more");
-      more.type = "button";
-      more.setAttribute("data-more", "");
-      more.setAttribute("aria-expanded", String(showAll));
-      more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
-      chips.appendChild(more);
-    }
+    if (gear) chips.appendChild(gear);
     chips.hidden = false;
   }
 
@@ -390,7 +428,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     });
     root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { setPop(false); gear.focus(); } });
     prefChips.addEventListener("click", () => { prefs = { chips: !prefs.chips }; writePrefs(prefs); syncPrefUi(); renderChips(); });
-    forgetBtn.addEventListener("click", () => { clearTopics(); renderChips(); });
+    forgetBtn.addEventListener("click", () => { clearTopics(); topicOrder = null; renderChips(); });
     syncPrefUi();
   }
 
@@ -460,6 +498,13 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (last && !busy) ask(last.q, last.topic, true);
   }
   cmpAdd.addEventListener("click", () => openCompare(true));
+  // The Compare button under the second address runs the current briefing (or Summary) for both homes.
+  cmpGo.addEventListener("click", () => {
+    if (busy || !address2) return;
+    const last = entries[current];
+    if (last) ask(last.q, last.topic, true);
+    else ask(CHIP.summary[1], "summary", true);
+  });
   cmpCancel.addEventListener("click", () => { closeCompareUi(); cmpAdd.hidden = !ready; cmpAdd.focus(); });
   cmpRemove.addEventListener("click", () => {
     address2 = "";
@@ -515,7 +560,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
 
   // ---------- one answer at a time, with arrows ----------
-  function syncClear() { if (clearBtn) clearBtn.disabled = entries.length === 0; }
+  function syncClear() { syncAnchor(); }
   function show(i) {
     if (!entries.length) return;
     current = Math.max(0, Math.min(entries.length - 1, i));
@@ -535,24 +580,23 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
     if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
   });
-  if (clearBtn) {
-    clearBtn.addEventListener("click", () => {
-      entries.length = 0;
-      current = -1;
-      view.textContent = "";
-      countEl.textContent = "";
-      panel.hidden = true;
-      input.value = "";
-      setStatus("");
-      renderChips();
-      syncClear();
-    });
+  function clearAll() {
+    entries.length = 0;
+    current = -1;
+    view.textContent = "";
+    countEl.textContent = "";
+    panel.hidden = true;
+    input.value = "";
+    setStatus("");
+    renderChips();
   }
 
   function setBusy(b) {
     busy = b;
     send.disabled = b;
-    chips.querySelectorAll(".chip").forEach((c) => { c.disabled = b; });
+    cmpGo.disabled = b;
+    chips.querySelectorAll("[data-topic]").forEach((c) => { c.disabled = b; });
+    syncAnchor();
   }
 
   async function ask(q, topic, rerun) {

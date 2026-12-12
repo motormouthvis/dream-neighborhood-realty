@@ -46,7 +46,7 @@ const place = {
       </nav>
       <h1 class="mt-6 font-display text-4xl text-ink sm:text-5xl">{n.canonicalName}</h1>
       <p class="mt-3 max-w-2xl text-ink-soft">
-        On-page neighborhood context plus the embedded explorer — the same hyperlocal stack we attach to listings,
+        On-page neighborhood context plus the same hyperlocal data we attach to listings,
         centered on {n.shortLabel}.
       </p>
       <div class="mt-8 overflow-hidden rounded-[1.25rem] border border-ink/8 shadow-soft">
@@ -72,30 +72,8 @@ const place = {
     </div>
   </section>
 
-  <section class="container-page pb-10">
+  <section class="container-page pb-16">
     <AskNeighborhood defaultListing={nearbyHome} heading={`Ask about ${n.shortLabel}`} subheading="Pick a nearby home, tap a topic, or ask a question in your own words." />
   </section>
 
-  <section class="container-page pb-16">
-    <div
-      class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white shadow-soft"
-    >
-      <h2
-        class="border-b border-ink/8 bg-cream px-6 py-4 text-center font-display text-xl text-ink sm:text-2xl"
-      >
-        Dream Neighborhood Explorer
-      </h2>
-      <div
-        class="relative min-h-[800px] w-full md:min-h-[900px]"
-      >
-      <div id="dn-explorer" data-min-height="900"></div>
-      <script src="https://app.dreamneighborhood.com/explorer/inline.js" async is:inline></script>
-      <noscript>
-        <p class="p-6 text-sm text-muted">
-          The interactive explorer requires JavaScript. Please enable it to view neighborhood data.
-        </p>
-      </noscript>
-      </div>
-    </div>
-  </section>
 </Base>
