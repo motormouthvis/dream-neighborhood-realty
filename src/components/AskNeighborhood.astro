@@ -12,7 +12,7 @@ const {
   defaultListing = null, // slug: preselected home when the selector is shown
   heading = "Ask about any neighborhood",
   subheading = "Pick a home, tap a topic, or ask a question in your own words.",
-  chips = true, // false: never show topic chips (and no settings chip)
+  chips = true, // false: never show topic chips (and no Settings chip)
   controls = true, // false: hide the whole chip bar (Summary/Clear, topic chips and the settings chip)
 } = Astro.props;
 
@@ -89,24 +89,25 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       </button>
     </form>
 
-    <div data-chips-wrap hidden={!controls} class="relative">
+    <div data-chips-wrap hidden={!controls}>
       <p data-chips-label class="mb-2.5 text-center text-sm text-muted">Or tap a topic</p>
       <div data-chips class="flex flex-wrap items-center justify-center gap-2.5"></div>
-      {controls && chips && (
-        <div data-pop hidden role="dialog" aria-label="Preferences" class="absolute bottom-full left-1/2 z-20 mb-2 w-72 max-w-full -translate-x-1/2 rounded-2xl border border-ink/10 bg-white p-4 text-left shadow-card">
-          <p class="text-sm font-semibold text-ink">Preferences</p>
-          <div data-prefs class="mt-3 space-y-3">
-            <div class="flex items-center justify-between gap-4">
-              <span class="text-[15px] text-ink-soft">Show topic chips</span>
-              <button type="button" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref="chips" class="relative h-7 w-12 shrink-0 rounded-full bg-forest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                <span data-knob class="absolute left-0.5 top-0.5 h-6 w-6 translate-x-5 rounded-full bg-white shadow transition-transform"></span>
-              </button>
-            </div>
-          </div>
-          <button type="button" data-forget class="mt-4 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
-        </div>
-      )}
     </div>
+
+    {controls && chips && (
+      <div data-pop id={id + "-prefs"} hidden role="region" aria-label="Preferences" class="rounded-2xl border border-ink/10 bg-paper p-4 text-left sm:p-5">
+        <p class="font-display text-xl text-ink">Preferences</p>
+        <div data-prefs class="mt-3 space-y-3 rounded-xl bg-white px-4 py-3 shadow-soft">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-[15px] text-ink-soft">Show topic chips</span>
+            <button type="button" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref="chips" class="relative h-7 w-12 shrink-0 rounded-full bg-forest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+              <span data-knob class="absolute left-0.5 top-0.5 h-6 w-6 translate-x-5 rounded-full bg-white shadow transition-transform"></span>
+            </button>
+          </div>
+        </div>
+        <button type="button" data-forget class="mt-4 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
+      </div>
+    )}
 
     <p data-status hidden class="text-center text-sm text-[#a2453b]"></p>
 
@@ -263,19 +264,34 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const chipBase = "inline-grid h-11 place-items-center rounded-full border px-4 text-[15px] font-medium leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55";
     const chipIdle = chipBase + " border-ink/15 bg-white text-ink-soft hover:border-forest hover:text-forest";
     const chipAct = chipBase + " border-forest bg-white text-forest hover:bg-cream";
-    const gearClass = "inline-flex h-11 items-center justify-center rounded-full border border-ink/15 bg-white px-4 text-[15px] font-medium leading-none text-ink-soft transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
     const linkClass = "px-1 py-2 text-sm text-muted underline underline-offset-2 hover:text-forest";
 
     function setStatus(msg: string) { statusEl.hidden = !msg; statusEl.textContent = msg || ""; }
     const GEAR_ICON = '<svg viewBox="0 0 24 24" class="h-[1.125rem] w-[1.125rem]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
-    const gearBtn = el("button", "") as HTMLButtonElement;
-    gearBtn.type = "button";
-    gearBtn.setAttribute("data-gear", "");
-    gearBtn.setAttribute("aria-label", "Settings");
-    gearBtn.setAttribute("aria-haspopup", "dialog");
-    gearBtn.setAttribute("aria-expanded", "false");
-    gearBtn.innerHTML = GEAR_ICON + '<span class="ml-1.5">Settings</span>';
-    gearBtn.className = gearClass;
+    // Settings is a chip like the others: tap it to open Preferences under the bar (where answers
+    // show); while that is open it reads "Clear" in the same slot, and tapping Clear closes it.
+    let settingsOpen = false;
+    function settingsChip() {
+      const active = settingsOpen;
+      const c = el("button", active ? chipAct : chipIdle) as HTMLButtonElement;
+      c.type = "button";
+      c.setAttribute("data-chip", "settings");
+      c.setAttribute("data-gear", "");
+      c.setAttribute("data-mode", active ? "clear" : "ask");
+      c.setAttribute("aria-expanded", String(active));
+      if (pop && pop.id) c.setAttribute("aria-controls", pop.id);
+      const lab = el("span", "col-start-1 row-start-1 inline-flex items-center gap-1.5 whitespace-nowrap" + (active ? " invisible" : ""));
+      lab.innerHTML = GEAR_ICON + "<span>Settings</span>";
+      lab.setAttribute("data-label", "");
+      const clr = el("span", "col-start-1 row-start-1 whitespace-nowrap" + (active ? "" : " invisible"), "Clear");
+      clr.setAttribute("data-clear", "");
+      (active ? lab : clr).setAttribute("aria-hidden", "true");
+      c.append(lab, clr);
+      c.title = active ? "Close settings" : "Settings";
+      c.setAttribute("aria-label", active ? "Close settings" : "Settings");
+      c.addEventListener("click", () => setPop(!settingsOpen));
+      return c;
+    }
     const COMPARE_LABEL = "Compare";
 
     // One chip: tap it to ask; while its answer is showing it reads "Clear" in the same slot.
@@ -336,7 +352,8 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       // The chip for the answer on screen reads "Clear". A typed question (or a chip that is
       // not on screen right now) puts "Clear" in the Summary slot, so there is always a way to clear.
       const t = entries[cur] ? entries[cur].topic : undefined;
-      const activeKey = t === undefined ? null : t && visible.includes(t) ? t : "summary";
+      // While Settings is open it is the one chip reading "Clear"; the answer underneath is set aside.
+      const activeKey = settingsOpen || t === undefined ? null : t && visible.includes(t) ? t : "summary";
       if (showTopics) chipsEl.setAttribute("data-order", ["summary"].concat(order).join(","));
       if (showCompare) chipsEl.appendChild(toggleChip("compare", COMPARE_LABEL, "Compare both homes side by side", activeKey === "compare", busy, () => ask(CHIP.summary[1], "compare")));
       // Pages with chips turned off keep a single Clear in this slot.
@@ -354,8 +371,8 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
         more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
         chipsEl.appendChild(more);
       }
-      if (hasGear) chipsEl.appendChild(gearBtn);
-      else setPop(false);
+      if (hasGear) chipsEl.appendChild(settingsChip());
+      else if (settingsOpen) { settingsOpen = false; if (pop) pop.hidden = true; }
       if (focusedKey) chipsEl.querySelector<HTMLElement>('[data-chip="' + focusedKey + '"]')?.focus();
     }
 
@@ -368,18 +385,15 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       if (knob) knob.className = "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform " + (prefs.chips ? "translate-x-5" : "translate-x-0");
     }
     function setPop(open: boolean) {
-      if (!pop) return;
+      if (!pop || !hasGear) return;
+      settingsOpen = open;
       pop.hidden = !open;
-      gearBtn.setAttribute("aria-expanded", String(open));
+      // Preferences and answers share the space under the bar: one at a time.
+      panel.hidden = open || !entries.length;
+      renderChips();
     }
-    gearBtn.addEventListener("click", () => setPop(!!pop && pop.hidden));
-    document.addEventListener("click", (e) => {
-      if (!pop || pop.hidden) return;
-      const t = e.target as Node;
-      if (!pop.contains(t) && !gearBtn.contains(t)) setPop(false);
-    });
     root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && pop && !pop.hidden) { setPop(false); gearBtn.focus(); }
+      if (e.key === "Escape" && settingsOpen) { setPop(false); chipsEl.querySelector<HTMLElement>('[data-chip="settings"]')?.focus(); }
     });
     prefChips?.addEventListener("click", () => {
       prefs = { ...prefs, chips: !prefs.chips };
@@ -462,6 +476,9 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       countEl.textContent = (cur + 1) + " of " + entries.length;
       prevBtn.disabled = cur === 0;
       nextBtn.disabled = cur === entries.length - 1;
+      // Showing an answer (a chip, a typed question, or the arrows) closes Preferences.
+      settingsOpen = false;
+      if (pop) pop.hidden = true;
       panel.hidden = false;
       renderChips();
       syncClear();
