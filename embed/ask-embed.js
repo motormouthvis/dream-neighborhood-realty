@@ -65,6 +65,7 @@ input[type=text]::placeholder { color: #6b7a72; opacity: 1; }
 .chip.tg > span { grid-area: 1 / 1; white-space: nowrap; }
 .chip.tg > .cx, .chip.tg.act > .cl { visibility: hidden; }
 .chip.tg.act > .cx { visibility: visible; }
+.chip.tg > .cl.gl { display: inline-flex; align-items: center; gap: 6px; }
 .chip.tg.act { border-color: #3b5550; color: #3b5550; }
 .chipwrap { position: relative; }
 .chip:hover { border-color: #3b5550; color: #3b5550; }
@@ -102,9 +103,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .head { position: relative; }
 .hl { flex: 1 1 220px; min-width: 0; }
 .sw:focus-visible, .plus:focus-visible, .xb:focus-visible, .forget:focus-visible, .link:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.pop { position: absolute; left: 0; bottom: 100%; margin-bottom: 8px; z-index: 5; width: min(272px, 100%); background: #fff; border: 1px solid rgba(20,32,29,.12); border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(20,32,29,.5); padding: 14px 16px; }
+/* Preferences opens inline under the chip bar, in the same spot answers show. */
+.pop { margin-top: 16px; border: 1px solid rgba(20,32,29,.1); border-radius: 18px; background: #fbf9f4; padding: 14px 16px; }
 .poph { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #14201d; }
-.pref { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #38463f; }
+.pref { background: #fff; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #38463f; }
 .sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; border: 0; padding: 0; background: #3b5550; cursor: pointer; transition: background .15s; }
 .sw[aria-checked=false] { background: rgba(20,32,29,.25); }
 .sw i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
@@ -258,7 +260,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
   const popHtml = hasGear
-    ? '<div class="pop" data-pop hidden role="dialog" aria-label="Preferences"><p class="poph">Preferences</p>' +
+    ? '<div class="pop" id="dn-prefs" data-pop hidden role="region" aria-label="Preferences"><p class="poph">Preferences</p>' +
       '<div class="pref"><span>Show topic chips</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref-chips><i></i></button></div>' +
       '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
     : "";
@@ -284,7 +286,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />' +
     '<button class="send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
     '<p class="hint" data-hint>Ask anything about this home or neighborhood.</p>' +
-    '<div class="chipwrap">' + popHtml + '<div class="chips" data-chips hidden></div></div>' +
+    '<div class="chipwrap"><div class="chips" data-chips hidden></div></div>' + popHtml +
     '<p class="status" data-status hidden></p>' +
     '<div class="panel" data-panel hidden><div class="nav">' +
     '<button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">' + ICON_PREV + '</button>' +
@@ -351,15 +353,28 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     return { order: topicOrder };
   }
 
-  const gear = hasGear ? h("button", "chip") : null;
-  if (gear) {
-    gear.type = "button";
-    gear.setAttribute("data-gear", "");
-    gear.setAttribute("aria-label", "Settings");
-    gear.setAttribute("aria-haspopup", "dialog");
-    gear.setAttribute("aria-expanded", "false");
-    gear.innerHTML = ICON_GEAR + "<span>Settings</span>";
+  // Settings is a chip like the others: tap it to open Preferences under the bar (where answers
+  // show); while that is open it reads "Clear" in the same slot, and tapping Clear closes it.
+  let settingsOpen = false;
+  function settingsChip() {
+    const active = settingsOpen;
+    const c = h("button", "chip tg" + (active ? " act" : ""));
+    c.type = "button";
+    c.setAttribute("data-chip", "settings");
+    c.setAttribute("data-gear", "");
+    c.setAttribute("data-mode", active ? "clear" : "ask");
+    c.setAttribute("aria-expanded", String(active));
+    c.setAttribute("aria-controls", "dn-prefs");
+    const lab = h("span", "cl gl"), clr = h("span", "cx", "Clear");
+    lab.innerHTML = ICON_GEAR + "<span>Settings</span>";
+    (active ? lab : clr).setAttribute("aria-hidden", "true");
+    c.append(lab, clr);
+    c.title = active ? "Close settings" : "Settings";
+    c.setAttribute("aria-label", active ? "Close settings" : "Settings");
+    c.addEventListener("click", () => setPop(!settingsOpen));
+    return c;
   }
+  function closePopQuiet() { settingsOpen = false; if (pop) pop.hidden = true; }
   // One chip: tap it to ask; while its answer is showing it reads "Clear" in the same slot.
   function toggleChip(key, label, title, active, disabled, onTap) {
     const c = h("button", "chip tg" + (active ? " act" : ""));
@@ -381,7 +396,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     const ae = root.activeElement || document.activeElement;
     const focusedKey = ae && chips.contains(ae) ? ae.getAttribute("data-chip") : null;
     chips.textContent = "";
-    if (!FLAG_CONTROLS || !ready) { chips.hidden = true; setPop(false); return; }
+    if (!FLAG_CONTROLS || !ready) { chips.hidden = true; closePopQuiet(); return; }
     const showTopics = chipsOn();
     const { order } = chipOrder();
     const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
@@ -390,7 +405,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     // The chip for the answer on screen reads "Clear"; a typed question (or a chip not on
     // screen right now) puts "Clear" in the Summary slot, so there is always a way to clear.
     const t = entries[current] ? entries[current].topic : undefined;
-    const activeKey = t === undefined ? null : t && visible.includes(t) ? t : "summary";
+    // While Settings is open it is the one chip reading "Clear"; the answer underneath is set aside.
+    const activeKey = settingsOpen || t === undefined ? null : t && visible.includes(t) ? t : "summary";
     if (showTopics) chips.setAttribute("data-order", ["summary"].concat(order).join(","));
     if (showCompare) chips.appendChild(toggleChip("compare", "Compare", "Compare both homes side by side", activeKey === "compare", busy, () => ask(CHIP.summary[1], "compare")));
     // Sites with chips turned off keep a single Clear in this slot.
@@ -408,7 +424,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
       chips.appendChild(more);
     }
-    if (gear) chips.appendChild(gear);
+    if (hasGear && pop) chips.appendChild(settingsChip());
     chips.hidden = false;
     if (focusedKey) { const f = chips.querySelector('[data-chip="' + focusedKey + '"]'); if (f) f.focus(); }
   }
@@ -416,18 +432,17 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // ---------- settings gear ----------
   function syncPrefUi() { if (prefChips) prefChips.setAttribute("aria-checked", String(prefs.chips)); }
   function setPop(open) {
-    if (!pop || !gear) return;
+    if (!pop || !hasGear) return;
+    settingsOpen = open;
     pop.hidden = !open;
-    gear.setAttribute("aria-expanded", String(open));
+    // Preferences and answers share the space under the bar: one at a time.
+    panel.hidden = open || !entries.length;
+    renderChips();
   }
-  if (gear) {
-    gear.addEventListener("click", () => setPop(pop.hidden));
-    document.addEventListener("click", (e) => {
-      if (pop.hidden) return;
-      const path = e.composedPath ? e.composedPath() : [];
-      if (!path.includes(pop) && !path.includes(gear)) setPop(false);
+  if (hasGear && pop) {
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && settingsOpen) { setPop(false); const g = chips.querySelector('[data-chip="settings"]'); if (g) g.focus(); }
     });
-    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { setPop(false); gear.focus(); } });
     prefChips.addEventListener("click", () => { prefs = { chips: !prefs.chips }; writePrefs(prefs); syncPrefUi(); renderChips(); });
     forgetBtn.addEventListener("click", () => { clearTopics(); topicOrder = null; renderChips(); });
     syncPrefUi();
@@ -565,6 +580,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     countEl.textContent = (current + 1) + " of " + entries.length;
     prevBtn.disabled = current === 0;
     nextBtn.disabled = current === entries.length - 1;
+    // Showing an answer (a chip, a typed question, or the arrows) closes Preferences.
+    closePopQuiet();
     panel.hidden = false;
     renderChips();
     syncClear();
