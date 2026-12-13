@@ -21,6 +21,7 @@ const current = choices.find((c) => c.slug === (listing || defaultListing)) || c
 const locked = !!listing;
 const id = `ask-${Math.random().toString(36).slice(2, 8)}`;
 const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
+const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
 ---
 <section
   class="ask-nb mx-auto w-full min-w-0 max-w-3xl overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white shadow-card"
@@ -29,34 +30,37 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
   data-chips={chips ? "true" : "false"}
   data-controls={controls ? "true" : "false"}
   data-streets={JSON.stringify(streets)}
+  data-addresses={JSON.stringify(addresses)}
   aria-labelledby={`${id}-h`}
 >
   <div class="px-5 pb-2 pt-7 text-center sm:px-10 sm:pt-10">
     <h2 id={`${id}-h`} class="font-display text-[1.75rem] leading-tight text-ink sm:text-4xl">{heading}</h2>
-    <p class="mx-auto mt-2 max-w-md text-base text-ink-soft">{subheading}</p>
+    {subheading && <p class="mx-auto mt-2 max-w-md text-base text-ink-soft">{subheading}</p>}
   </div>
 
   <div class="flex flex-col gap-5 px-5 pb-7 pt-5 sm:px-10 sm:pb-10">
-    {locked ? (
-      <p class="flex items-center justify-center gap-2 text-sm text-ink-soft">
-        <Icon name="pin" class="h-4 w-4 text-forest" />
-        <span>Asking about <strong class="font-semibold text-ink">{current.address}</strong></span>
-      </p>
-    ) : (
-      <div>
-        <label for={`${id}-sel`} class="mb-1.5 block text-sm font-semibold text-ink">Which home?</label>
-        <div class="relative">
-          <select id={`${id}-sel`} data-select class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
-            {choices.map((c) => <option value={c.slug} selected={c.slug === current.slug}>{c.label}</option>)}
-          </select>
-          <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    {/* One address row: the home being asked about, with Change to pick a different one. */}
+    <div class="flex flex-col items-start gap-3">
+      <div data-addr-row class="flex w-full items-center gap-3 rounded-2xl border border-ink/12 bg-white py-2 pl-4 pr-2">
+        <Icon name="pin" class="h-5 w-5 shrink-0 text-forest" />
+        <p class="min-w-0 flex-1 py-1.5 text-[15px] leading-snug text-ink [overflow-wrap:anywhere]"><span class="sr-only">Asking about </span><strong data-addr class="font-semibold">{current.address}</strong></p>
+        <button type="button" data-change aria-expanded="false" aria-controls={`${id}-chg`} title="Change address" class="inline-flex h-11 shrink-0 items-center rounded-full border border-ink/15 bg-white px-4 text-[15px] font-medium text-forest transition-colors hover:border-forest hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55">Change</button>
+      </div>
+      <div data-change-row id={`${id}-chg`} hidden class="w-full">
+        <label for={`${id}-sel`} class="mb-1.5 block text-sm font-semibold text-ink">Choose a different home</label>
+        <div class="flex items-center gap-2">
+          <div class="relative min-w-0 flex-1">
+            <select id={`${id}-sel`} data-select class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
+              {choices.map((c) => <option value={c.slug} selected={c.slug === current.slug}>{c.label}</option>)}
+            </select>
+            <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <button type="button" data-change-close aria-label="Keep this address" title="Keep this address" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/15 bg-white text-xl leading-none text-muted transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">&times;</button>
         </div>
       </div>
-    )}
 
-    <div class={locked ? "flex flex-col items-center gap-3" : "flex flex-col items-start gap-3"}>
-      <button type="button" data-cmp-add title="Compare with another home" class="-my-2 inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-sm text-muted underline-offset-4 transition-colors hover:text-forest hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-        <span aria-hidden="true" class="text-base leading-none">+</span> Compare with another home
+      <button type="button" data-cmp-add title="Compare with another home" class="-my-1 inline-flex min-h-11 items-center gap-2 rounded-full pr-2 text-[15px] font-medium text-ink-soft transition-colors hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+        <span aria-hidden="true" class="grid h-7 w-7 place-items-center rounded-full border border-ink/20 text-lg leading-none text-forest">+</span> Compare with another home
       </button>
       <div data-cmp-row hidden class="w-full">
         <label for={`${id}-sel2`} class="mb-1.5 block text-sm font-semibold text-ink">Compare with</label>
@@ -222,6 +226,10 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
   document.querySelectorAll<HTMLElement>("[data-ask]").forEach((root) => {
     const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
     const select = root.querySelector<HTMLSelectElement>("[data-select]");
+    const addrEl = root.querySelector<HTMLElement>("[data-addr]");
+    const changeBtn = root.querySelector<HTMLButtonElement>("[data-change]");
+    const changeRow = root.querySelector<HTMLElement>("[data-change-row]");
+    const changeClose = root.querySelector<HTMLButtonElement>("[data-change-close]");
     const select2 = $<HTMLSelectElement>("[data-select2]");
     const cmpAdd = $<HTMLButtonElement>("[data-cmp-add]");
     const cmpRow = $("[data-cmp-row]");
@@ -242,6 +250,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
     const prefChips = root.querySelector<HTMLButtonElement>("[data-pref='chips']");
     const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
+    const addresses: Record<string, string> = JSON.parse(root.dataset.addresses || "{}");
     const flagChips = root.dataset.chips !== "false";
     const flagControls = root.dataset.controls !== "false";
     let prefs = readPrefs();
@@ -494,6 +503,7 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       busy = b;
       send.disabled = b;
       if (select) select.disabled = b;
+      if (changeBtn) changeBtn.disabled = b;
       select2.disabled = b;
       renderChips();
     }
@@ -597,7 +607,35 @@ const streets = Object.fromEntries(choices.map((c) => [c.slug, c.street]));
       const last = entries[cur];
       if (last && !busy) ask(last.q, last.topic, true);
     }
-    select?.addEventListener("change", () => { slug = select.value; syncOptions(); rerunLast(); });
+    // Change address: the address row opens a picker right under it; picking a home re-points
+    // every chip, Summary and typed question at it (and re-runs the answer on screen).
+    function setChange(open: boolean, focus = false) {
+      if (!changeRow || !changeBtn) return;
+      changeRow.hidden = !open;
+      changeBtn.setAttribute("aria-expanded", String(open));
+      if (open && select) {
+        select.value = slug;
+        if (focus) {
+          select.focus();
+          try { (select as HTMLSelectElement & { showPicker?: () => void }).showPicker?.(); } catch {}
+        }
+      }
+    }
+    changeBtn?.addEventListener("click", () => setChange(changeRow ? changeRow.hidden : false, true));
+    changeClose?.addEventListener("click", () => { setChange(false); changeBtn?.focus(); });
+    changeRow?.addEventListener("keydown", (e) => { if (e.key === "Escape") { setChange(false); changeBtn?.focus(); } });
+    select?.addEventListener("change", () => {
+      if (!select.value || select.value === slug) { setChange(false); return; }
+      slug = select.value;
+      root.dataset.listing = slug;
+      if (addrEl) addrEl.textContent = addresses[slug] || streets[slug] || slug;
+      // The second home can't be the same as the first.
+      if (slug2 === slug) closeCompare();
+      syncOptions();
+      setChange(false);
+      changeBtn?.focus();
+      rerunLast();
+    });
     select2.addEventListener("change", () => {
       // Picking the second home shows the Compare chip; switching it while comparing re-runs the briefing.
       const had = slug2;
