@@ -240,16 +240,20 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   // Buyer preferences, kept in this browser only. Add new ones here later.
   const PREFS_KEY = "dn_ask_prefs";
-  function readPrefs() {
+  // Topic chips always show. Drop the old saved "Show topic chips" setting so it can't hide them.
+  (function dropOldChipsPref() {
     try {
-      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-      return { chips: !(o && o.chips === false) };
-    } catch (e) { return { chips: true }; }
-  }
-  function writePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ v: 1, chips: p.chips })); } catch (e) {} }
-  let prefs = readPrefs();
-  // Chips show only when the site allows them, controls are on, and the buyer hasn't switched them off.
-  const chipsOn = () => FLAG_CHIPS && FLAG_CONTROLS && prefs.chips;
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw == null) return;
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== "object") { localStorage.removeItem(PREFS_KEY); return; }
+      delete o.chips;
+      const rest = Object.keys(o).filter((k) => k !== "v");
+      if (rest.length) localStorage.setItem(PREFS_KEY, JSON.stringify(o)); else localStorage.removeItem(PREFS_KEY);
+    } catch (e) { try { localStorage.removeItem(PREFS_KEY); } catch (e2) {} }
+  })();
+  // Topic chips always show whenever the site allows them and controls are on.
+  const chipsOn = () => FLAG_CHIPS && FLAG_CONTROLS;
   const hasGear = FLAG_CONTROLS && FLAG_CHIPS;
 
   const root = host.attachShadow({ mode: "open" });
@@ -261,7 +265,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
   const popHtml = hasGear
     ? '<div class="pop" id="dn-prefs" data-pop hidden role="region" aria-label="Preferences"><p class="poph">Preferences</p>' +
-      '<div class="pref"><span>Show topic chips</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref-chips><i></i></button></div>' +
       '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
     : "";
 
@@ -302,7 +305,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
   const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
   const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
-  const pop = $("[data-pop]"), prefChips = $("[data-pref-chips]"), forgetBtn = $("[data-forget]");
+  const pop = $("[data-pop]"), forgetBtn = $("[data-forget]");
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
@@ -430,7 +433,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
 
   // ---------- settings gear ----------
-  function syncPrefUi() { if (prefChips) prefChips.setAttribute("aria-checked", String(prefs.chips)); }
   function setPop(open) {
     if (!pop || !hasGear) return;
     settingsOpen = open;
@@ -443,9 +445,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && settingsOpen) { setPop(false); const g = chips.querySelector('[data-chip="settings"]'); if (g) g.focus(); }
     });
-    prefChips.addEventListener("click", () => { prefs = { chips: !prefs.chips }; writePrefs(prefs); syncPrefUi(); renderChips(); });
     forgetBtn.addEventListener("click", () => { clearTopics(); topicOrder = null; renderChips(); });
-    syncPrefUi();
   }
 
   // ---------- address: manual override first, else the DN detector, else the buyer types it ----------
