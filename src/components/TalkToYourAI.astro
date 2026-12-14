@@ -14,10 +14,10 @@ const {
 const mcpUrl = "https://data.dreamneighborhood.com/mcp";
 const street = address ? String(address).split(",")[0].trim() : null;
 const prompt = address
-  ? `Use the connector at ${mcpUrl} for ${address}. Then ask me: "What can I tell you about ${street}?"`
+  ? `Use the connector at ${mcpUrl} for ${address}. Then ask me: What can I tell you about ${street}?`
   : area
-    ? `Use the connector at ${mcpUrl} for the ${area} area. Then ask me: "What can I tell you about the ${area} area?"`
-    : `Use the connector at ${mcpUrl}. Then ask me: "What address can I tell you about?"`;
+    ? `Use the connector at ${mcpUrl} for the ${area} area. Then ask me: What can I tell you about the ${area} area?`
+    : `Use the connector at ${mcpUrl}. Then ask me: What address can I tell you about?`;
 const q = encodeURIComponent(prompt);
 // Voice links are undocumented by xAI. Phone: Grok app scheme. Desktop / car browser: web voice link.
 // The no-JS default and the fallback link are the typed chat link, which reliably carries the question.
