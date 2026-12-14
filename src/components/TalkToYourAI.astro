@@ -10,12 +10,14 @@ const {
   id = "talk-to-your-ai",
 } = Astro.props;
 
+// The connector URL is the only stable identifier: connector names are user-defined in each AI app.
+const mcpUrl = "https://data.dreamneighborhood.com/mcp";
 const street = address ? String(address).split(",")[0].trim() : null;
-const prompt = street
-  ? `What can I tell you about ${street}?`
+const prompt = address
+  ? `Use the connector at ${mcpUrl} for ${address}. Then ask me: "What can I tell you about ${street}?"`
   : area
-    ? `What can I tell you about the ${area} area?`
-    : `What address can I tell you about?`;
+    ? `Use the connector at ${mcpUrl} for the ${area} area. Then ask me: "What can I tell you about the ${area} area?"`
+    : `Use the connector at ${mcpUrl}. Then ask me: "What address can I tell you about?"`;
 const q = encodeURIComponent(prompt);
 // Voice links are undocumented by xAI. Phone: Grok app scheme. Desktop / car browser: web voice link.
 // The no-JS default and the fallback link are the typed chat link, which reliably carries the question.
