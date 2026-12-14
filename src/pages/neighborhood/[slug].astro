@@ -2,6 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
 import AskNeighborhood from "../../components/AskNeighborhood.astro";
+import TalkToYourAI from "../../components/TalkToYourAI.astro";
 import { neighborhoods } from "../../data/neighborhoods.js";
 
 export function getStaticPaths() {
@@ -74,6 +75,7 @@ const place = {
 
   <section class="container-page pb-16">
     <AskNeighborhood defaultListing={nearbyHome} heading={`Ask about ${n.shortLabel}`} subheading="Pick a nearby home, tap a topic, or ask a question in your own words." />
+    <TalkToYourAI area={n.shortLabel} />
   </section>
 
 </Base>

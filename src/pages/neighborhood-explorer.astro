@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
 import AskNeighborhood from "../components/AskNeighborhood.astro";
+import TalkToYourAI from "../components/TalkToYourAI.astro";
 
 const capabilities = [
   ["shield", "Crime & safety", "Local crime trends and safety scores by area."],
@@ -30,6 +31,7 @@ const capabilities = [
 
   <section class="container-page pt-10">
     <AskNeighborhood heading="Ask about any neighborhood" subheading="Pick a home, tap a topic, or ask a question in your own words." />
+    <TalkToYourAI />
   </section>
 
   <!-- Capabilities -->

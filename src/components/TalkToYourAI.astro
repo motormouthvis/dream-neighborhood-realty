@@ -1,0 +1,48 @@
+---
+// "Talk to your AI about this neighborhood": a small card that sits under the
+// Ask card. The button opens Grok (grok.com/?q=...) with a neutral prompt about
+// this home or area. Grok opens in the visitor's own account, so the Dream
+// Neighborhood connector is only there once they add it themselves.
+// Note: grok.com/?q= sends the prompt right away (it does not wait in the box).
+const {
+  address = null, // full street address (listing pages)
+  area = null, // area name (neighborhood pages)
+  id = "talk-to-your-ai",
+} = Astro.props;
+
+const topics = "schools, nearby places, housing market, and climate risk";
+const prompt = address
+  ? `Using the Dream Neighborhood connector, tell me about the neighborhood around ${address}: ${topics}.`
+  : area
+    ? `Using the Dream Neighborhood connector, tell me about the ${area} neighborhood: ${topics}.`
+    : `Using the Dream Neighborhood connector, help me learn about a neighborhood I'm considering. Ask me for the address or area first, then cover ${topics}.`;
+const href = `https://grok.com/?q=${encodeURIComponent(prompt)}`;
+const what = address ? "this home's neighborhood" : area ? "this neighborhood" : "any neighborhood";
+---
+<section
+  id={id}
+  data-talk-card
+  class="mx-auto mt-6 w-full min-w-0 max-w-3xl scroll-mt-24 overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white shadow-card"
+  aria-labelledby={`${id}-h`}
+>
+  <div class="flex flex-col gap-4 px-5 py-7 text-center sm:px-10 sm:py-9">
+    <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-forest/10 text-forest" aria-hidden="true">
+      <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
+    </div>
+    <h2 id={`${id}-h`} class="font-display text-[1.6rem] leading-tight text-ink sm:text-3xl">Talk to your AI about this neighborhood</h2>
+    <p class="mx-auto max-w-md text-base text-ink-soft">Ask about {what} out loud with Grok's voice mode.</p>
+    <div>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-talk-grok
+        class="inline-flex h-12 items-center gap-2 rounded-full bg-forest px-7 text-base font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+      >Talk to Grok<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>
+    </div>
+    <p data-talk-note class="mx-auto max-w-lg rounded-2xl bg-cream px-4 py-3 text-left text-[13.5px] leading-relaxed text-ink-soft">
+      Opens Grok in your own account and asks right away. Grok won't have the Dream Neighborhood connector until you add it once: go to <a href="https://grok.com/connectors" target="_blank" rel="noopener noreferrer" class="font-medium text-forest underline underline-offset-2">grok.com/connectors</a>, tap New Connector, then Custom, and enter <span class="font-medium text-ink [overflow-wrap:anywhere]">https://data.dreamneighborhood.com/mcp</span>. Then tap Grok's voice button and ask. On a phone, the Grok app usually opens the link if it's installed.
+    </p>
+    <p data-talk-footer class="text-center text-[11.5px] leading-snug text-muted">Powered by Dream Neighborhood<sup class="relative top-[-0.05em] align-super text-[0.7em] leading-[0] [font-family:'Urbanist','Segoe_UI_Symbol','Arial_Unicode_MS','DejaVu_Sans',Arial,system-ui,sans-serif]">&trade;</sup></p>
+  </div>
+</section>
