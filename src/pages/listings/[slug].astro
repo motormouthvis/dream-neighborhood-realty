@@ -3,6 +3,7 @@ import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
 import PropertyCard from "../../components/PropertyCard.astro";
 import AskNeighborhood from "../../components/AskNeighborhood.astro";
+import TalkToYourAI from "../../components/TalkToYourAI.astro";
 import {
   properties,
   agents,
@@ -113,6 +114,7 @@ const facts = [
             heading="Ask about this neighborhood"
             subheading=""
           />
+          <TalkToYourAI address={fullAddress(p)} />
         </div>
       </div>
 
