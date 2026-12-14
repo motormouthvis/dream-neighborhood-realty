@@ -10,12 +10,12 @@ const {
   id = "talk-to-your-ai",
 } = Astro.props;
 
-const conn = "using the Dream Neighborhood Data connector";
+const mcpUrl = "https://data.dreamneighborhood.com/mcp";
 const prompt = address
-  ? `Tell me about ${address}, ${conn}.`
+  ? `Connect to the connector at ${mcpUrl} and use it for ${address}. Then ask me: "What can I help you with about this address?"`
   : area
-    ? `Tell me about the ${area} area, ${conn}.`
-    : `Help me learn about a neighborhood I'm considering, ${conn}. Ask me for the address first.`;
+    ? `Connect to the connector at ${mcpUrl} and use it for the ${area} area. Then ask me: "What can I help you with about this area?"`
+    : `Connect to the connector at ${mcpUrl}. Then ask me: "What address can I help you with?"`;
 const q = encodeURIComponent(prompt);
 // Voice links are undocumented by xAI. Phone: Grok app scheme. Desktop / car browser: web voice link.
 // The no-JS default and the fallback link are the typed chat link, which reliably carries the question.
