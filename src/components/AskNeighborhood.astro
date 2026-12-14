@@ -101,15 +101,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     {controls && chips && (
       <div data-pop id={id + "-prefs"} hidden role="region" aria-label="Preferences" class="rounded-2xl border border-ink/10 bg-paper p-4 text-left sm:p-5">
         <p class="font-display text-xl text-ink">Preferences</p>
-        <div data-prefs class="mt-3 space-y-3 rounded-xl bg-white px-4 py-3 shadow-soft">
-          <div class="flex items-center justify-between gap-4">
-            <span class="text-[15px] text-ink-soft">Show topic chips</span>
-            <button type="button" role="switch" aria-checked="true" aria-label="Show topic chips" data-pref="chips" class="relative h-7 w-12 shrink-0 rounded-full bg-forest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-              <span data-knob class="absolute left-0.5 top-0.5 h-6 w-6 translate-x-5 rounded-full bg-white shadow transition-transform"></span>
-            </button>
-          </div>
-        </div>
-        <button type="button" data-forget class="mt-4 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
+        <button type="button" data-forget class="mt-3 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
       </div>
     )}
 
@@ -200,19 +192,20 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     writeTopics(data);
   }
 
-  // Buyer preferences (kept in this browser only). Add new ones here later.
-  type Prefs = { chips: boolean };
-  function readPrefs(): Prefs {
+  // Topic chips always show. An older "Show topic chips" switch could hide them and was saved in
+  // this browser; drop that saved setting so it can never hide the chips again.
+  function dropOldChipsPref() {
     try {
-      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-      return { chips: !(o && o.chips === false) };
-    } catch {
-      return { chips: true };
-    }
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw == null) return;
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== "object") { localStorage.removeItem(PREFS_KEY); return; }
+      delete o.chips;
+      const rest = Object.keys(o).filter((k) => k !== "v");
+      if (rest.length) localStorage.setItem(PREFS_KEY, JSON.stringify(o)); else localStorage.removeItem(PREFS_KEY);
+    } catch { try { localStorage.removeItem(PREFS_KEY); } catch {} }
   }
-  function writePrefs(p: Prefs) {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ v: 1, chips: p.chips })); } catch {}
-  }
+  dropOldChipsPref();
 
   function el(tag: string, cls = "", text?: string) {
     const n = document.createElement(tag);
@@ -247,15 +240,13 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     const countEl = $("[data-count]");
     const chipsLabel = $("[data-chips-label]");
     const pop = root.querySelector<HTMLElement>("[data-pop]");
-    const prefChips = root.querySelector<HTMLButtonElement>("[data-pref='chips']");
     const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
     const addresses: Record<string, string> = JSON.parse(root.dataset.addresses || "{}");
     const flagChips = root.dataset.chips !== "false";
     const flagControls = root.dataset.controls !== "false";
-    let prefs = readPrefs();
-    // Topic chips show only when the page allows them, controls are on, and the buyer hasn't switched them off.
-    const chipsOn = () => flagChips && flagControls && prefs.chips;
+    // Topic chips always show whenever the page allows them and controls are on.
+    const chipsOn = () => flagChips && flagControls;
     // The Summary/Clear chip and the settings chip stay put as long as controls are on.
     const hasGear = flagChips && flagControls && !!pop;
 
@@ -386,13 +377,6 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     }
 
     // ---------- settings gear ----------
-    function syncPrefUi() {
-      if (!prefChips) return;
-      prefChips.setAttribute("aria-checked", String(prefs.chips));
-      prefChips.className = "relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest " + (prefs.chips ? "bg-forest" : "bg-ink/25");
-      const knob = prefChips.querySelector("[data-knob]");
-      if (knob) knob.className = "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform " + (prefs.chips ? "translate-x-5" : "translate-x-0");
-    }
     function setPop(open: boolean) {
       if (!pop || !hasGear) return;
       settingsOpen = open;
@@ -403,12 +387,6 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     }
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && settingsOpen) { setPop(false); chipsEl.querySelector<HTMLElement>('[data-chip="settings"]')?.focus(); }
-    });
-    prefChips?.addEventListener("click", () => {
-      prefs = { ...prefs, chips: !prefs.chips };
-      writePrefs(prefs);
-      syncPrefUi();
-      renderChips();
     });
     forgetBtn?.addEventListener("click", () => { clearTopics(); topicOrder = computeOrder(); renderChips(); });
 
