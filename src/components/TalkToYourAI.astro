@@ -10,13 +10,18 @@ const {
   id = "talk-to-your-ai",
 } = Astro.props;
 
-const topics = "nearby schools, reported crime statistics, flood and fire risk, commute options, and recent home price trends";
+const conn = "using the Dream Neighborhood Data connector";
 const prompt = address
-  ? `Using the Dream Neighborhood connector, give me a short overview of the area around ${address}: ${topics}. Then answer my follow-up questions.`
+  ? `Tell me about ${address}, ${conn}.`
   : area
-    ? `Using the Dream Neighborhood connector, give me a short overview of the ${area} area: ${topics}. Then answer my follow-up questions.`
-    : `Using the Dream Neighborhood connector, help me learn about an area I'm considering. Ask me for the address first, then give me a short overview: ${topics}. Then answer my follow-up questions.`;
-const href = `https://grok.com/?q=${encodeURIComponent(prompt)}`;
+    ? `Tell me about the ${area} area, ${conn}.`
+    : `Help me learn about a neighborhood I'm considering, ${conn}. Ask me for the address first.`;
+const q = encodeURIComponent(prompt);
+// Voice links are undocumented by xAI. Phone: Grok app scheme. Desktop / car browser: web voice link.
+// The no-JS default and the fallback link are the typed chat link, which reliably carries the question.
+const typedHref = `https://grok.com/?q=${q}`;
+const appVoiceHref = `xai-grok://voice?q=${q}`;
+const webVoiceHref = `https://grok.com/?voice=true&q=${q}`;
 const what = address ? "this home's neighborhood" : area ? "this neighborhood" : "any neighborhood";
 ---
 <section
@@ -33,16 +38,30 @@ const what = address ? "this home's neighborhood" : area ? "this neighborhood" :
     <p class="mx-auto max-w-md text-base text-ink-soft">Ask about {what} out loud with Grok's voice mode.</p>
     <div>
       <a
-        href={href}
+        href={webVoiceHref}
         target="_blank"
         rel="noopener noreferrer"
         data-talk-grok
+        data-app-voice={appVoiceHref}
+        data-web-voice={webVoiceHref}
         class="inline-flex h-12 items-center gap-2 rounded-full bg-forest px-7 text-base font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
       >Talk to Grok<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>
     </div>
+    <p class="-mt-1 text-sm text-ink-soft">Voice didn't start? <a href={typedHref} target="_blank" rel="noopener noreferrer" data-talk-typed class="font-medium text-forest underline underline-offset-2">Open as a typed chat</a></p>
     <p data-talk-note class="mx-auto max-w-lg rounded-2xl bg-cream px-4 py-3 text-left text-[13.5px] leading-relaxed text-ink-soft">
-      Opens Grok in your own account and asks right away. Until you add the Dream Neighborhood connector once, Grok answers from general knowledge and web search, not our data. To add it, go to <a href="https://grok.com/connectors" target="_blank" rel="noopener noreferrer" class="font-medium text-forest underline underline-offset-2">grok.com/connectors</a>, tap New Connector, then Custom, and enter <span class="font-medium text-ink [overflow-wrap:anywhere]">https://data.dreamneighborhood.com/mcp</span>. For voice, tap Grok's voice button once it opens. On a phone, the Grok app usually opens the link if it's installed.
+      Opens Grok in voice mode in your own account. If it opens as a chat instead, tap Grok's voice button or use the typed chat link. Until you add the Dream Neighborhood connector once, Grok answers from general knowledge and web search, not our data. To add it, go to <a href="https://grok.com/connectors" target="_blank" rel="noopener noreferrer" class="font-medium text-forest underline underline-offset-2">grok.com/connectors</a>, tap New Connector, then Custom, and enter <span class="font-medium text-ink [overflow-wrap:anywhere]">https://data.dreamneighborhood.com/mcp</span>.
     </p>
     <p data-talk-footer class="text-center text-[11.5px] leading-snug text-muted">Powered by Dream Neighborhood<sup class="relative top-[-0.05em] align-super text-[0.7em] leading-[0] [font-family:'Urbanist','Segoe_UI_Symbol','Arial_Unicode_MS','DejaVu_Sans',Arial,system-ui,sans-serif]">&trade;</sup></p>
   </div>
 </section>
+<script>
+  const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  document.querySelectorAll<HTMLAnchorElement>("[data-talk-grok]").forEach((a) => {
+    if (phone && a.dataset.appVoice) {
+      a.href = a.dataset.appVoice;
+      a.removeAttribute("target");
+    } else if (a.dataset.webVoice) {
+      a.href = a.dataset.webVoice;
+    }
+  });
+</script>
