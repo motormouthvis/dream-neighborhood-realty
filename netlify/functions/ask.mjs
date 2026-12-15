@@ -232,7 +232,7 @@ const SUMMARY_Q = /\bsummar(y|ies|ize|ise)\b|\boverview\b|\bsnapshot\b|\bat a gl
 const HELP_Q = /^(hi|hello|hey|hiya|howdy|yo|sup|hola|good (morning|afternoon|evening)|thanks|thank you|thx|ok|okay|test|testing|help|hmm|hmmm|um|yes|no|cool|great|nice|bye|lol)( there| everyone| bot)?$|\bwhat can (you|i) (do|ask|help)\b|\bhow does this work\b|\bhelp me\b|\bwho are you\b|\bwhat are you\b|\bwhat is this\b(?! (area|place|neighbou?rhood|city|town|home|house|location|address|zip|street|block|community|part)\b)|\bhow do (i|you) use\b|\bwhat do you (do|cover|know about)\b|\bwhat topics\b|\bwhat questions\b|\bwhat (else )?can i ask\b/;
 
 // Briefings a chip may ask for by name (the embed's chips).
-const BRIEFINGS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar", "compare"];
+const BRIEFINGS = ["summary", "demographics", "people", "safety", "history", "schools", "market", "amenities", "walkbike", "risk", "similar", "compare"];
 
 // Work out what a typed question is asking. Returns
 //   { kind: "religious" | "fh" | "help" | "topics" | "none", topics, labels }
@@ -312,6 +312,15 @@ function schoolsAnswer(nb) {
       schoolFact("Closest public high", high),
       { label: "15 closest schools", value: list.length ? `${pub.length} public/charter · ${list.length - pub.length} private` : NA, sub: list.length ? `All within ${mi(far)}` : null },
     ],
+    // The widget's full school list: kind, grades, students, student-teacher ratio, town and distance.
+    list: list.map((s) => ({
+      title: s.name,
+      lines: [
+        `${s.is_private ? "Private school" : s.is_charter ? "Charter school" : "Public school"} · Grades ${gradeSpan(s.grade_low, s.grade_high)}`,
+        `${has(s.enrollment) ? `${Number(s.enrollment).toLocaleString("en-US")} students` : "Students not reported"}${has(s.student_teacher_ratio) ? ` · ${Number(s.student_teacher_ratio).toFixed(1)}:1 student-teacher ratio` : ""}`,
+        `${s.city ? `${s.city} · ` : ""}${mi(s.distance_miles)} away`,
+      ],
+    })),
     source: "NCES Common Core of Data, EDFacts assessments and CRDC, via Dream Neighborhood Data. Proficiency years shown per school.",
   };
 }
@@ -369,23 +378,72 @@ function riskAnswer(nb, q = "") {
 // Supply & Demand, Market Pace.
 function marketAnswer(nb) {
   const z = nb?.housing?.zip, c = nb?.census;
-  const yoy = z && has(z.median_sale_price_yoy) ? `${z.median_sale_price_yoy >= 0 ? "Up" : "Down"} ${frac(Math.abs(z.median_sale_price_yoy))} year over year` : null;
+  const yoy = (v) => (has(v) ? `${v >= 0 ? "Up" : "Down"} ${frac(Math.abs(v))} year over year` : null);
+  // Housing mix from the census "units in structure" counts: 2+ homes per building, and mobile homes.
+  const total = c?.units_in_structure_total;
+  const multi = has(total) && total > 0 && [c.units_in_structure_2, c.units_in_structure_3_4, c.units_in_structure_5_9, c.units_in_structure_10_19, c.units_in_structure_20_plus].every(has)
+    ? (c.units_in_structure_2 + c.units_in_structure_3_4 + c.units_in_structure_5_9 + c.units_in_structure_10_19 + c.units_in_structure_20_plus) / total * 100 : null;
+  const mobile = has(total) && total > 0 && has(c?.units_in_structure_mobile_home) ? c.units_in_structure_mobile_home / total * 100 : null;
   const text = z
-    ? `ZIP ${z.geoid} market over the ${z.period_duration} days ending ${z.period_end}, plus the census picture of homes in this neighborhood.`
+    ? `ZIP ${z.geoid} market over the ${z.period_duration} days ending ${z.period_end}, plus the census picture of homes in this neighborhood. Same sections as the Dream Neighborhood widget: Housing, Prices, Supply & demand, Market pace.`
     : "No recent ZIP-level market data for this address; census housing figures are shown where available.";
   return {
     tool: "get_neighborhood", title: "Housing & market", text,
     facts: [
-      { label: "Median sale price (ZIP)", value: val(z?.median_sale_price, money), sub: yoy },
-      { label: "Price per sq ft (ZIP)", value: val(z?.median_ppsf, money) },
-      { label: "Median home value (census)", value: val(c?.median_home_price_owner_occupied, money) },
-      { label: "Median rent (census)", value: val(c?.median_rental_price, (v) => `${money(v)}/mo`) },
-      { label: "Owner-occupied homes", value: val(c?.owner_occupied_percent, (v) => pct(v)) },
-      { label: "Homes sold · for sale (ZIP)", value: z && has(z.homes_sold) ? `${z.homes_sold} sold · ${has(z.inventory) ? z.inventory : "n/a"} for sale` : NA },
-      { label: "Median days on market", value: val(z?.median_dom, (v) => `${v} days`) },
-      { label: "Sale price vs. asking", value: val(z?.avg_sale_to_list, (v) => `${frac(v)} of list`), sub: z && has(z.sold_above_list) ? `${frac(z.sold_above_list, 0)} sold over list` : null },
+      { group: "Housing", label: "Median home price (ZIP sales)", value: val(z?.median_sale_price, money) },
+      { group: "Housing", label: "Median home value (census)", value: val(c?.median_home_price_owner_occupied, money) },
+      { group: "Housing", label: "Median rent (census)", value: val(c?.median_rental_price, (v) => `${money(v)}/mo`) },
+      { group: "Housing", label: "Median price per sq ft (ZIP)", value: val(z?.median_ppsf, (v) => `$${Number(v).toFixed(1)} / sq ft`) },
+      { group: "Housing", label: "Homes occupied by owner", value: val(c?.owner_occupied_percent, (v) => pct(v)) },
+      { group: "Housing", label: "High-density housing", value: val(multi, (v) => pct(v)), sub: "Buildings with 2 or more homes" },
+      { group: "Housing", label: "Mobile homes", value: val(mobile, (v) => pct(v)) },
+      { group: "Prices", label: "Median sale price (ZIP)", value: val(z?.median_sale_price, money), sub: yoy(z?.median_sale_price_yoy) },
+      { group: "Prices", label: "Median price per sq ft (ZIP)", value: val(z?.median_ppsf, (v) => `$${Number(v).toFixed(1)} / sq ft`) },
+      { group: "Prices", label: "Median list price (ZIP)", value: val(z?.median_list_price, money) },
+      { group: "Supply & demand", label: "Homes for sale (ZIP)", value: val(z?.inventory, (v) => Number(v).toLocaleString("en-US")) },
+      { group: "Supply & demand", label: "New listings (ZIP)", value: val(z?.new_listings, (v) => Number(v).toLocaleString("en-US")) },
+      { group: "Supply & demand", label: "Homes sold (ZIP)", value: val(z?.homes_sold, (v) => Number(v).toLocaleString("en-US")) },
+      { group: "Supply & demand", label: "Months of supply (ZIP)", value: val(z?.months_of_supply, (v) => `${Number(v).toFixed(1)} mo`) },
+      { group: "Market pace", label: "Median days on market", value: val(z?.median_dom, (v) => `${v} days`) },
+      { group: "Market pace", label: "Sale price vs. asking", value: val(z?.avg_sale_to_list, (v) => `${frac(v)} of list`) },
+      { group: "Market pace", label: "Sold above list price", value: val(z?.sold_above_list, (v) => frac(v, 1)) },
     ],
     source: [z ? `Redfin market data, ZIP ${z.geoid}, ${z.period_duration}-day window ending ${z.period_end}.` : null, c ? `U.S. Census Bureau ACS 5-year (${c.vintage}), census tract.` : null].filter(Boolean).join(" "),
+  };
+}
+
+// The widget's Population & Age screen, limited to what fair-housing-compliant data returns.
+function demographicsAnswer(nb, hist) {
+  const c = nb?.census, pl = hist?.place;
+  const perSqMi = has(c?.population_density_per_sq_km) ? c.population_density_per_sq_km * 2.589988 : null;
+  return {
+    tool: "get_census", title: "Demographics",
+    text: "Population and housing counts for the census tract around this home. Age, gender, ancestry and language breakdowns aren't included: this data is fair housing compliant and has no breakdowns by who lives in an area.",
+    facts: [
+      { label: "Neighborhood population", value: val(c?.total_population, (v) => Number(v).toLocaleString("en-US")) },
+      { label: "Population density", value: val(perSqMi, (v) => `${Math.round(v).toLocaleString("en-US")} per sq mi`) },
+      { label: "Homes in the neighborhood", value: val(c?.total_number_of_homes, (v) => Number(v).toLocaleString("en-US")) },
+      { label: pl?.name ? `City or town population (${pl.name})` : "City or town population", value: val(pl?.population, (v) => `${Number(v).toLocaleString("en-US")}${pl.population_year ? ` (${pl.population_year})` : ""}`) },
+    ],
+    source: [c ? `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.` : null, pl ? "Place population from the city profile (Wikipedia and Census), via Dream Neighborhood Data." : null].filter(Boolean).join(" "),
+  };
+}
+
+// The widget's Walk & Bike screen. The data gives the nearest place of each kind (not counts inside a radius),
+// so each row says whether the nearest one is inside a 0.5-mile walk or a 1.5-mile ride (straight-line distance).
+const WALKBIKE_ROWS = [["Groceries", ["grocery"]], ["Restaurants", ["restaurant"]], ["Parks", ["park"]], ["Fitness", ["gym"]], ["Medical", ["pharmacy", "hospital"]]];
+function walkBikeAnswer(nb) {
+  const a = nb?.amenities;
+  return {
+    tool: "get_neighborhood", title: "Walk & bike",
+    text: a ? "Whether at least one of each kind of place is inside a 0.5-mile walk or a 1.5-mile bike ride. Distances are straight-line, not routes." : "No nearby-places data for this address.",
+    facts: WALKBIKE_ROWS.map(([label, keys]) => {
+      const near = keys.map((k) => a?.nearest?.[k]).filter((n) => n && has(n.distance_miles)).sort((x, y) => x.distance_miles - y.distance_miles)[0];
+      if (!near) return { label, value: NA };
+      const d = near.distance_miles;
+      return { label, value: d <= 0.5 ? "Inside a 0.5-mile walk" : d <= 1.5 ? "Inside a 1.5-mile bike ride" : "Farther than 1.5 miles", sub: `Nearest: ${near.name} · ${mi(d)}` };
+    }),
+    source: "Overture Maps places, via Dream Neighborhood Data.",
   };
 }
 
@@ -415,6 +473,7 @@ function peopleAnswer(nb) {
       { label: "High school diploma or higher", value: val(c?.high_school_graduate_or_higher, (v) => pct(v)) },
       { label: "Employed (labor force)", value: val(c?.percentage_employed, (v) => pct(v)) },
       { label: "Median household income", value: val(c?.median_household_income, money) },
+      { label: "Average household income", value: val(c?.average_household_income, money) },
       { label: "Per-person income", value: val(c?.per_capita_income, money) },
     ],
     source: c ? `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.` : undefined,
@@ -736,7 +795,7 @@ async function handle(req, context) {
     // Commute alone isn't in the data; pair it with an overview-free note.
     const [nb, hist, sim] = await Promise.all([
       needsNb ? dn("neighborhood/", { address }) : null,
-      topics.includes("history") ? dn("city-history/", { address }) : null,
+      topics.includes("history") || topics.includes("demographics") ? dn("city-history/", { address }) : null,
       needsSim ? similarData(address) : null,
     ]);
     const answers = topics.map((t) => {
@@ -747,6 +806,8 @@ async function handle(req, context) {
         case "market": return marketAnswer(nb);
         case "amenities": return amenitiesAnswer(nb);
         case "people": return peopleAnswer(nb);
+        case "demographics": return demographicsAnswer(nb, hist);
+        case "walkbike": return walkBikeAnswer(nb);
         case "history": return historyAnswer(hist);
         case "commute": return commuteNote(nb);
         case "similar": return similarAnswer(sim, p.address);
