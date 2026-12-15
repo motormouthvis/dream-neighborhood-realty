@@ -193,7 +193,8 @@ export async function freeformResponse({ q, address, slug, dn, info = {} }) {
       }),
     });
   } catch (e) { clearTimeout(timer); info.reason = "xai-request:" + String(e?.name || e).slice(0, 40); console.warn("ask-ai: xai request failed", info.reason); return null; }
-  if (!up.ok || !up.body) { clearTimeout(timer); info.reason = "xai-status:" + up.status; console.warn("ask-ai: xai status", up.status); try { await up.body?.cancel(); } catch {} return null; }
+  if (!up.ok || !up.body) { clearTimeout(timer); let detail = ""; try { detail = (await up.text()).replace(/[^\w :.,'-]+/g, " ").slice(0, 90); } catch {}
+    info.reason = "xai-status:" + up.status + " " + detail; console.warn("ask-ai: xai status", up.status, detail); return null; }
 
   const enc = new TextEncoder();
   const stream = new ReadableStream({
