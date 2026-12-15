@@ -794,6 +794,7 @@ export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const res = await handle(req, context);
   res.headers.set("x-ask-instance", INSTANCE);
+  res.headers.set("x-ask-ipkey", String(context?.ip ? "ctx:" + String(context.ip).length : "nocontext") + "/" + String(req.headers.get("x-nf-client-connection-ip") || "nohdr").length);
   if (fallbacks.has(req)) res.headers.set("x-ask-ai-fallback", fallbacks.get(req));
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
   return res;
