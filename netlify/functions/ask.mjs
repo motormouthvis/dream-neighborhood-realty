@@ -14,7 +14,7 @@
 // compliant key; we also strip them here as a second line of defence and
 // never surface demographic breakdowns.
 import { properties, fullAddress } from "../../src/data/properties.js";
-import { freeformResponse, aiLimited, sharedStatus } from "../lib/askAi.mjs";
+import { freeformResponse, aiLimited } from "../lib/askAi.mjs";
 
 const BASE = "https://data.dreamneighborhood.com/api/v1";
 const MAX_Q = 300;
@@ -660,11 +660,10 @@ function notCoveredCard(labels, kind) {
   return { tool: null, title: "Not in this dataset", text: "I couldn't match that to something Dream Neighborhood Data covers. I can answer questions about " + CAN_ANSWER + ".", facts };
 }
 
-const INSTANCE = Math.random().toString(36).slice(2, 7); // which warm function instance served the request (diagnostic header)
 const fallbacks = new WeakMap(); // request -> why the AI path fell back to the standard answer (shown in a response header)
 async function handle(req, context) {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const ip = req.headers.get("x-test-ip") /*TEMP-TEST*/ || context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
+  const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
   if (limited(ip)) return json({ error: "rate_limited", message: "Too many questions at once. Give it a few seconds." }, 429);
 
   let body;
@@ -793,8 +792,6 @@ export default async (req, context) => {
   }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const res = await handle(req, context);
-  res.headers.set("x-ask-instance", INSTANCE); res.headers.set("x-ask-shared", sharedStatus); /*TEMP-TEST*/
-  res.headers.set("x-ask-ipkey", String(context?.ip ? "ctx:" + String(context.ip).length : "nocontext") + "/" + String(req.headers.get("x-nf-client-connection-ip") || "nohdr").length);
   if (fallbacks.has(req)) res.headers.set("x-ask-ai-fallback", fallbacks.get(req));
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
   return res;

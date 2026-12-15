@@ -36,7 +36,6 @@ function aiLimitedLocal(ip) {
 // numbers in a Netlify Blob store, so the limits hold across instances. It is not atomic (a burst of truly
 // simultaneous requests can slip a few extra through), which is why the local counters stay on as well.
 // If the blob store errors, we fall back to the local counters only.
-export let sharedStatus = "unused"; /*TEMP-TEST*/
 export async function aiLimited(ip) {
   const local = aiLimitedLocal(ip);
   if (local) return local;
@@ -52,8 +51,7 @@ export async function aiLimited(ip) {
     if (dRec.n >= DAY_BREAKER) return "day";
     t.push(now);
     await Promise.all([store.setJSON(id, { t }), store.setJSON("day-" + day, { n: dRec.n + 1 })]);
-    sharedStatus = "ok:" + t.length + "/day" + (dRec.n + 1); /*TEMP-TEST*/
-  } catch (e) { sharedStatus = "error:" + String(e?.message || e).slice(0, 60); /*TEMP-TEST*/ console.warn("ask-ai: shared limiter unavailable", String(e?.message || e).slice(0, 80)); }
+  } catch (e) { console.warn("ask-ai: shared limiter unavailable", String(e?.message || e).slice(0, 80)); }
   return null;
 }
 
