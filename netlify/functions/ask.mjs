@@ -14,6 +14,7 @@
 // compliant key; we also strip them here as a second line of defence and
 // never surface demographic breakdowns.
 import { properties, fullAddress } from "../../src/data/properties.js";
+import { freeformResponse, aiLimited } from "../lib/askAi.mjs";
 
 const BASE = "https://data.dreamneighborhood.com/api/v1";
 const MAX_Q = 300;
@@ -723,6 +724,18 @@ async function handle(req, context) {
         facts: [],
       }],
     });
+  }
+
+  // Freeform AI answer: only the Ask card opts in (freeform: true) for a typed question. Topic chips, the
+  // embed, compare, "who lives here" refusals and the help card never reach the AI. If the AI is limited
+  // by the daily breaker, missing, or fails before it starts, the standard answer below is used instead.
+  if (body?.freeform === true && !chipTopic && (parsed?.kind === "topics" || parsed?.kind === "none")) {
+    const lim = aiLimited(ip);
+    if (lim === "ip") return json({ error: "rate_limited", message: "That's a lot of AI questions at once. Give it a minute and ask again." }, 429);
+    if (!lim) {
+      const ai = await freeformResponse({ q, address, slug: p.slug, dn });
+      if (ai) return ai;
+    }
   }
 
   // A question the data doesn't cover never gets the Summary card.

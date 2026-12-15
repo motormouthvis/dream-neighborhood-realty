@@ -496,6 +496,72 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       col.appendChild(card);
     }
 
+    // Freeform AI answer: the server streams newline-delimited JSON events (delta / replace / done / error).
+    // Text is only ever added with textContent, never innerHTML.
+    function renderRich(box: HTMLElement, raw: string) {
+      box.textContent = "";
+      let para: string[] = [];
+      let list: HTMLElement | null = null;
+      const endPara = () => { if (para.length) { box.appendChild(el("p", "mt-2 text-[15px] leading-relaxed text-ink-soft first:mt-0", para.join(" "))); para = []; } };
+      for (const line0 of raw.split("\n")) {
+        const line = line0.trim();
+        const m = line.match(/^[-*\u2022]\s+(.*)$/);
+        if (m) {
+          endPara();
+          if (!list) { list = el("ul", "mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-ink-soft"); box.appendChild(list); }
+          list.appendChild(el("li", "", m[1]));
+        } else if (line) { list = null; para.push(line.replace(/\*\*/g, "")); }
+        else { list = null; endPara(); }
+      }
+      endPara();
+    }
+    async function streamAnswer(col: HTMLElement, pending: HTMLElement, r: Response) {
+      const card = el("div", "rounded-2xl bg-white p-4 shadow-soft sm:p-5");
+      card.appendChild(el("h3", "font-display text-xl text-ink", "Answer"));
+      const body = el("div", "mt-1.5");
+      body.setAttribute("aria-busy", "true");
+      const foot = el("div", "mt-4 flex flex-col gap-1");
+      card.appendChild(body);
+      card.appendChild(foot);
+      let raw = "";
+      let shown = false;
+      const showCard = () => { if (!shown) { shown = true; pending.remove(); col.appendChild(card); } };
+      const reader = r.body!.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let failed = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          let ev: any;
+          try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.t === "delta") { raw += ev.text || ""; showCard(); renderRich(body, raw); }
+          else if (ev.t === "replace") { raw = ev.text || ""; showCard(); renderRich(body, raw); }
+          else if (ev.t === "error") { failed = ev.message || "The AI is unavailable right now. Please try again in a moment."; }
+          else if (ev.t === "done") {
+            if (Array.isArray(ev.sources) && ev.sources.length) foot.appendChild(el("p", "text-xs leading-snug text-muted", "Source: Dream Neighborhood Data (" + ev.sources.join("; ") + ")."));
+            if (ev.attribution) foot.appendChild(el("p", "text-xs leading-snug text-muted", ev.attribution));
+          }
+        }
+      }
+      body.removeAttribute("aria-busy");
+      if (failed) {
+        if (!shown) { showCard(); body.textContent = ""; card.querySelector("h3")!.textContent = "Something went wrong"; }
+        body.appendChild(el("p", "mt-2 text-[15px] leading-relaxed text-ink-soft", failed));
+      } else if (!shown) {
+        showCard();
+        body.appendChild(el("p", "text-[15px] leading-relaxed text-ink-soft", "No answer came back. Please try again."));
+      } else {
+        foot.appendChild(el("p", "text-xs leading-snug text-muted", "Written by AI from Dream Neighborhood Data only. Check details before relying on them."));
+      }
+    }
+
     function show(i: number) {
       if (!entries.length) return;
       cur = Math.max(0, Math.min(entries.length - 1, i));
@@ -572,7 +638,8 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
         wrapEl.appendChild(addressTag(slugs[0]));
         if (isTyped) wrapEl.appendChild(bubble());
         const col = el("div", "flex flex-col gap-3");
-        const pending = el("p", "text-sm text-muted", "Looking that up…");
+        const pending = el("p", "text-sm text-muted", isTyped ? "Reading the neighborhood data and writing your answer…" : "Looking that up…");
+        pending.setAttribute("role", "status");
         col.appendChild(pending);
         wrapEl.appendChild(col);
         cols.push({ s: slugs[0], col, pending });
@@ -585,10 +652,15 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
             const r = await fetch("/api/ask", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify(reqTopic ? { question: reqQ, listing: c.s, topic: reqTopic } : { question: reqQ, listing: c.s }),
+              // A typed question about one home asks for a freeform AI answer; chips and Compare never do.
+              body: JSON.stringify(reqTopic ? { question: reqQ, listing: c.s, topic: reqTopic } : two ? { question: reqQ, listing: c.s } : { question: reqQ, listing: c.s, freeform: true }),
             });
+            if (r.ok && r.body && (r.headers.get("content-type") || "").includes("ndjson")) {
+              await streamAnswer(c.col, c.pending, r);
+              return { r, j: {}, streamed: true } as { r: Response; j: any; streamed?: boolean };
+            }
             const j = await r.json().catch(() => ({}));
-            return { r, j } as { r: Response; j: any } | null;
+            return { r, j } as { r: Response; j: any; streamed?: boolean } | null;
           } catch {
             return null;
           }
@@ -599,6 +671,8 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
           pending.remove();
           if (!res) {
             renderAnswer(col, { title: "Something went wrong", text: "We couldn't reach the neighborhood service. Check your connection and try again.", facts: [] }, two);
+          } else if ((res as any).streamed) {
+            // Freeform AI answer: already drawn while it streamed.
           } else if (!res.r.ok || !res.j.answers) {
             renderAnswer(col, { title: "Something went wrong", text: res.j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] }, two);
           } else {
