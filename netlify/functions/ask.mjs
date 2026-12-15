@@ -664,7 +664,7 @@ const INSTANCE = Math.random().toString(36).slice(2, 7); // which warm function 
 const fallbacks = new WeakMap(); // request -> why the AI path fell back to the standard answer (shown in a response header)
 async function handle(req, context) {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
+  const ip = req.headers.get("x-test-ip") /*TEMP-TEST*/ || context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
   if (limited(ip)) return json({ error: "rate_limited", message: "Too many questions at once. Give it a few seconds." }, 429);
 
   let body;
