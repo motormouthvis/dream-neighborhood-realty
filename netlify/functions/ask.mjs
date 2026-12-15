@@ -14,7 +14,7 @@
 // compliant key; we also strip them here as a second line of defence and
 // never surface demographic breakdowns.
 import { properties, fullAddress } from "../../src/data/properties.js";
-import { freeformResponse, aiLimited } from "../lib/askAi.mjs";
+import { freeformResponse, aiLimited, sharedStatus } from "../lib/askAi.mjs";
 
 const BASE = "https://data.dreamneighborhood.com/api/v1";
 const MAX_Q = 300;
@@ -793,7 +793,7 @@ export default async (req, context) => {
   }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const res = await handle(req, context);
-  res.headers.set("x-ask-instance", INSTANCE);
+  res.headers.set("x-ask-instance", INSTANCE); res.headers.set("x-ask-shared", sharedStatus); /*TEMP-TEST*/
   res.headers.set("x-ask-ipkey", String(context?.ip ? "ctx:" + String(context.ip).length : "nocontext") + "/" + String(req.headers.get("x-nf-client-connection-ip") || "nohdr").length);
   if (fallbacks.has(req)) res.headers.set("x-ask-ai-fallback", fallbacks.get(req));
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
