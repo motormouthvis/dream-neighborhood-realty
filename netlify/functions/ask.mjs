@@ -614,6 +614,20 @@ function matchAllowedAddress(raw) {
   }) || null;
 }
 
+// A buyer can type any U.S. street address ("123 Main St, City, ST 12345"). It is never passed on as typed:
+// it must parse into street + city + state + ZIP, and the data API only ever sees OUR rebuilt canonical string.
+// (The per-IP rate limit and the 6-hour cache above still apply to these lookups.)
+const US_STATES = new Set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR".split(" "));
+function parseTypedAddress(raw) {
+  const s = String(raw || "").replace(/\s+/g, " ").trim();
+  if (s.length < 10 || s.length > 120) return null;
+  const m = s.match(/^(\d{1,6}(?:-\d{1,4})?\s+[A-Za-z0-9 .'#&-]{2,60}?),\s*([A-Za-z][A-Za-z .'-]{1,38}),\s*([A-Za-z]{2})\.?,?\s+(\d{5})(?:-\d{4})?$/);
+  if (!m) return null;
+  const st = m[3].toUpperCase();
+  if (!US_STATES.has(st)) return null;
+  return { slug: "custom", address: m[1].trim(), city: m[2].trim(), state: st, zip: m[4], neighborhood: "" };
+}
+
 // Origins allowed to call this endpoint from a browser. Requests with no
 // Origin header (same-origin GETs, curl) are still limited by the address
 // allowlist above.
@@ -657,7 +671,11 @@ async function handle(req, context) {
   // Either one of our listing slugs, or an address detected by the embed. An
   // embed address is only honoured if it matches the allowlist, and what goes
   // to the data API is always OUR canonical address string, never the raw input.
-  const p = body?.listing ? properties.find((x) => x.slug === body.listing) : matchAllowedAddress(body?.address);
+  const typed = typeof body?.listing === "string" && body.listing.startsWith("custom:");
+  if (typed && !parseTypedAddress(body.listing.slice(7))) {
+    return json({ error: "bad_address", message: "Type a full address like 123 Main St, Austin, TX 78701." }, 400);
+  }
+  const p = typed ? parseTypedAddress(body.listing.slice(7)) : body?.listing ? properties.find((x) => x.slug === body.listing) : matchAllowedAddress(body?.address);
   if (!p) {
     return body?.listing
       ? json({ error: "unknown_listing" }, 400)

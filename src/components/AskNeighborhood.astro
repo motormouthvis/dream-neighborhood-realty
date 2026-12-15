@@ -47,7 +47,18 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
         <button type="button" data-change aria-expanded="false" aria-controls={`${id}-chg`} title="Change address" class="inline-flex h-11 shrink-0 items-center rounded-full border border-ink/15 bg-white px-4 text-[15px] font-medium text-forest transition-colors hover:border-forest hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-default disabled:opacity-55">Change</button>
       </div>
       <div data-change-row id={`${id}-chg`} hidden class="w-full">
-        <label for={`${id}-sel`} class="mb-1.5 block text-sm font-semibold text-ink">Choose a different home</label>
+        <form data-addr-form novalidate class="mb-4">
+          <label for={`${id}-typed`} class="mb-1.5 block text-sm font-semibold text-ink">Type any U.S. address</label>
+          <div class="flex items-center gap-2">
+            <input id={`${id}-typed`} data-typed type="text" list={`${id}-dl`} autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="123 Main St, City, ST 12345" aria-describedby={`${id}-typed-err`} class="min-w-0 flex-1 rounded-2xl border border-ink/15 bg-white px-4 py-3.5 text-base text-ink outline-none transition-colors placeholder:text-muted focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30" />
+            <button type="submit" class="inline-flex h-12 shrink-0 items-center rounded-full bg-forest px-5 text-base font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Go</button>
+          </div>
+          <datalist id={`${id}-dl`}>
+            {choices.map((c) => <option value={c.address}></option>)}
+          </datalist>
+          <p id={`${id}-typed-err`} data-typed-err role="alert" hidden class="mt-1.5 text-sm text-[#a2453b]"></p>
+        </form>
+        <label for={`${id}-sel`} class="mb-1.5 block text-sm font-semibold text-ink">Or choose one of our homes</label>
         <div class="flex items-center gap-2">
           <div class="relative min-w-0 flex-1">
             <select id={`${id}-sel`} data-select class="w-full appearance-none rounded-2xl border border-ink/15 bg-white py-3.5 pl-4 pr-11 text-base text-ink outline-none transition-colors focus:border-forest focus-visible:ring-2 focus-visible:ring-forest/30">
@@ -266,6 +277,9 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     const chipsLabel = $("[data-chips-label]");
     const pop = root.querySelector<HTMLElement>("[data-pop]");
     const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
+    const typed = root.querySelector<HTMLInputElement>("[data-typed]");
+    const typedForm = root.querySelector<HTMLFormElement>("[data-addr-form]");
+    const typedErr = root.querySelector<HTMLElement>("[data-typed-err]");
     const collapseBox = root.querySelector<HTMLInputElement>("[data-collapse]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
     const addresses: Record<string, string> = JSON.parse(root.dataset.addresses || "{}");
@@ -621,18 +635,36 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       changeBtn.setAttribute("aria-expanded", String(open));
       if (open && select) {
         select.value = slug;
-        if (focus) {
-          select.focus();
-          try { (select as HTMLSelectElement & { showPicker?: () => void }).showPicker?.(); } catch {}
-        }
+        // Open ready to type: focus the address box (the home list stays one tap away below it).
+        if (focus) (typed || select).focus();
       }
     }
     changeBtn?.addEventListener("click", () => setChange(changeRow ? changeRow.hidden : false, true));
     changeClose?.addEventListener("click", () => { setChange(false); changeBtn?.focus(); });
     changeRow?.addEventListener("keydown", (e) => { if (e.key === "Escape") { setChange(false); changeBtn?.focus(); } });
-    select?.addEventListener("change", () => {
-      if (!select.value || select.value === slug) { setChange(false); return; }
-      slug = select.value;
+    // A typed address becomes a "custom:<address>" listing id; the server re-parses and rebuilds it.
+    const ADDR_RE = /^\d{1,6}(?:-\d{1,4})?\s+[^,]{2,60},\s*[^,]{2,40},\s*[A-Za-z]{2}\.?,?\s+\d{5}(?:-\d{4})?$/;
+    typedForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!typed) return;
+      const v = typed.value.replace(/\s+/g, " ").trim();
+      const showErr = (m: string) => { if (typedErr) { typedErr.textContent = m; typedErr.hidden = !m; } };
+      if (!v) { showErr("Type an address first, like 123 Main St, Austin, TX 78701."); typed.focus(); return; }
+      const known = Object.keys(addresses).find((k) => addresses[k].toLowerCase() === v.toLowerCase());
+      if (known) { showErr(""); typed.value = ""; switchTo(known); return; }
+      if (!ADDR_RE.test(v)) { showErr("Use the full address: street, city, state and ZIP, like 123 Main St, Austin, TX 78701."); typed.focus(); return; }
+      const key = "custom:" + v;
+      streets[key] = v.split(",")[0].trim();
+      addresses[key] = v;
+      showErr("");
+      typed.value = "";
+      switchTo(key);
+    });
+    typed?.addEventListener("input", () => { if (typedErr) typedErr.hidden = true; });
+    select?.addEventListener("change", () => switchTo(select.value));
+    function switchTo(next: string) {
+      if (!next || next === slug) { setChange(false); return; }
+      slug = next;
       root.dataset.listing = slug;
       if (addrEl) addrEl.textContent = addresses[slug] || streets[slug] || slug;
       // The second home can't be the same as the first.
@@ -641,7 +673,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       setChange(false);
       changeBtn?.focus();
       rerunLast();
-    });
+    }
     select2.addEventListener("change", () => {
       // Picking the second home shows the Compare chip; switching it while comparing re-runs the briefing.
       const had = slug2;
