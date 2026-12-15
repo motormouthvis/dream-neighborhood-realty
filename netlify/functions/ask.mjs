@@ -727,10 +727,11 @@ async function handle(req, context) {
     });
   }
 
-  // Freeform AI answer: only the Ask card opts in (freeform: true) for a typed question. Topic chips, the
+  // Freeform AI answer: only the Ask card opts in (freeform: true) for a typed question, and only on /api/ask-ai
+  // (a second route to this same handler that carries its own network-wide per-IP rate limit; see ask-ai.mjs). Topic chips, the
   // embed, compare, "who lives here" refusals and the help card never reach the AI. If the AI is limited
   // by the daily breaker, missing, or fails before it starts, the standard answer below is used instead.
-  if (body?.freeform === true && !chipTopic && (parsed?.kind === "topics" || parsed?.kind === "none")) {
+  if (body?.freeform === true && new URL(req.url).pathname === "/api/ask-ai" && !chipTopic && (parsed?.kind === "topics" || parsed?.kind === "none")) {
     const lim = aiLimited(ip);
     if (lim === "ip") return json({ error: "rate_limited", message: "That's a lot of AI questions at once. Give it a minute and ask again." }, 429);
     if (!lim) {

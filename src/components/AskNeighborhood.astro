@@ -649,10 +649,11 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       try {
         const results = await Promise.all(cols.map(async (c) => {
           try {
-            const r = await fetch("/api/ask", {
+            const aiAsk = !reqTopic && !two;
+            const r = await fetch(aiAsk ? "/api/ask-ai" : "/api/ask", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              // A typed question about one home asks for a freeform AI answer; chips and Compare never do.
+              // A typed question about one home asks for a freeform AI answer (its own rate-limited route); chips and Compare never do.
               body: JSON.stringify(reqTopic ? { question: reqQ, listing: c.s, topic: reqTopic } : two ? { question: reqQ, listing: c.s } : { question: reqQ, listing: c.s, freeform: true }),
             });
             if (r.ok && r.body && (r.headers.get("content-type") || "").includes("ndjson")) {
