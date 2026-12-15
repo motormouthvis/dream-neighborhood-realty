@@ -5,16 +5,19 @@
 // write an answer grounded ONLY in that data -> stream it back as newline-delimited JSON.
 // The xAI key and the dn-data key stay on the server. Nothing here runs for topic chips.
 
+import { getStore } from "@netlify/blobs";
+import { createHash } from "node:crypto";
+
 const XAI_URL = "https://api.x.ai/v1/chat/completions";
 export const MAX_OUTPUT_TOKENS = 1200; // hard cap sent to xAI (includes the model's short reasoning)
 const MAX_CONTEXT_CHARS = 30000; // hard cap on the data handed to the model (~7.5k tokens)
 const AI_TIMEOUT_MS = 24000;
 
 // ---- AI-path rate limits (stricter than the 20/min that /api/ask already enforces) ----
-const MIN_LIMIT = 5, HOUR_LIMIT = 30, DAY_BREAKER = 1500;
+const MIN_LIMIT = 5, HOUR_LIMIT = 30, DAY_BREAKER = 1500; // per IP per minute / per IP per hour / all visitors per day
 const aiHits = new Map();
 let dayKey = "", dayCount = 0;
-export function aiLimited(ip) {
+function aiLimitedLocal(ip) {
   const now = Date.now();
   const arr = (aiHits.get(ip) || []).filter((t) => now - t < 3600000);
   const lastMin = arr.filter((t) => now - t < 60000).length;
@@ -25,6 +28,30 @@ export function aiLimited(ip) {
   arr.push(now); dayCount++;
   aiHits.set(ip, arr);
   if (aiHits.size > 5000) for (const k of aiHits.keys()) { aiHits.delete(k); if (aiHits.size < 2500) break; }
+  return null;
+}
+
+// Netlify runs many warm instances, so the in-memory counters above only see part of the traffic (measured on the
+// preview: 9 back-to-back requests landed on 5 different instances). The shared check below keeps the same
+// numbers in a Netlify Blob store, so the limits hold across instances. It is not atomic (a burst of truly
+// simultaneous requests can slip a few extra through), which is why the local counters stay on as well.
+// If the blob store errors, we fall back to the local counters only.
+export async function aiLimited(ip) {
+  const local = aiLimitedLocal(ip);
+  if (local) return local;
+  try {
+    const store = getStore({ name: "ask-ai-limits", consistency: "strong" });
+    const now = Date.now();
+    const id = "ip-" + createHash("sha256").update(String(ip)).digest("hex").slice(0, 24);
+    const rec = (await store.get(id, { type: "json" })) || { t: [] };
+    const t = (rec.t || []).filter((x) => now - x < 3600000);
+    if (t.filter((x) => now - x < 60000).length >= MIN_LIMIT || t.length >= HOUR_LIMIT) return "ip";
+    const day = new Date().toISOString().slice(0, 10);
+    const dRec = (await store.get("day-" + day, { type: "json" })) || { n: 0 };
+    if (dRec.n >= DAY_BREAKER) return "day";
+    t.push(now);
+    await Promise.all([store.setJSON(id, { t }), store.setJSON("day-" + day, { n: dRec.n + 1 })]);
+  } catch (e) { console.warn("ask-ai: shared limiter unavailable", String(e?.message || e).slice(0, 80)); }
   return null;
 }
 

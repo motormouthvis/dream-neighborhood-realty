@@ -2,7 +2,7 @@
   "name": "dream-neighborhood-realty",
   "type": "module",
   "version": "1.0.0",
-  "description": "DN Realty \u2014 a demo realtor website showcasing the Dream Neighborhood popup & embedded explorer technology.",
+  "description": "DN Realty — a demo realtor website showcasing the Dream Neighborhood popup & embedded explorer technology.",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -12,6 +12,7 @@
     "build:embed": "node scripts/build-embed.mjs"
   },
   "dependencies": {
+    "@netlify/blobs": "^10.7.13",
     "astro": "^5.6.1"
   },
   "devDependencies": {

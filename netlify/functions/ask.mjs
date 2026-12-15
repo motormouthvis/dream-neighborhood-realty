@@ -733,7 +733,7 @@ async function handle(req, context) {
   // embed, compare, "who lives here" refusals and the help card never reach the AI. If the AI is limited
   // by the daily breaker, missing, or fails before it starts, the standard answer below is used instead.
   if (body?.freeform === true && new URL(req.url).pathname === "/api/ask-ai" && !chipTopic && (parsed?.kind === "topics" || parsed?.kind === "none")) {
-    const lim = aiLimited(ip);
+    const lim = await aiLimited(ip);
     if (lim === "ip") return json({ error: "rate_limited", message: "That's a lot of AI questions at once. Give it a minute and ask again." }, 429);
     if (!lim) {
       const info = {};
