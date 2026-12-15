@@ -101,6 +101,10 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     {controls && chips && (
       <div data-pop id={id + "-prefs"} hidden role="region" aria-label="Preferences" class="rounded-2xl border border-ink/10 bg-paper p-4 text-left sm:p-5">
         <p class="font-display text-xl text-ink">Preferences</p>
+        <label class="mt-3 flex cursor-pointer items-start gap-3 text-sm text-ink">
+          <input type="checkbox" data-collapse class="mt-0.5 h-5 w-5 shrink-0 accent-forest" />
+          <span><span class="font-medium">Show fewer topics</span><span class="block text-muted">Shows a short list of topics with a "more" link. Off by default, so every topic always shows.</span></span>
+        </label>
         <button type="button" data-forget class="mt-3 text-sm text-muted underline underline-offset-2 hover:text-forest">Forget the topics I've asked about</button>
       </div>
     )}
@@ -117,7 +121,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
           <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </button>
       </div>
-      <div data-view tabindex="0" aria-live="polite" class="@container max-h-[40rem] overflow-y-auto overscroll-contain p-4 sm:p-5"></div>
+      <div data-view tabindex="0" aria-live="polite" class="@container p-4 sm:p-5"></div>
     </div>
 
     <p data-ask-footer class="text-center text-[11.5px] leading-snug text-muted">Powered by Dream Neighborhood<sup class="relative top-[-0.05em] align-super text-[0.7em] leading-[0] [font-family:'Urbanist','Segoe_UI_Symbol','Arial_Unicode_MS','DejaVu_Sans',Arial,system-ui,sans-serif]">&trade;</sup></p>
@@ -194,6 +198,25 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     writeTopics(data);
   }
 
+  // Settings toggle: "Show fewer topics" (collapsed chips with a more/fewer link). Off by default.
+  // Saved in this browser (localStorage) with the other preferences.
+  function readCollapse(): boolean {
+    try {
+      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+      return !!(o && typeof o === "object" && o.collapse === true);
+    } catch { return false; }
+  }
+  function writeCollapse(on: boolean) {
+    try {
+      let o: Record<string, unknown> = {};
+      try { const x = JSON.parse(localStorage.getItem(PREFS_KEY) || "null"); if (x && typeof x === "object") o = x; } catch {}
+      o.v = 1;
+      if (on) o.collapse = true; else delete o.collapse;
+      const rest = Object.keys(o).filter((k) => k !== "v");
+      if (rest.length) localStorage.setItem(PREFS_KEY, JSON.stringify(o)); else localStorage.removeItem(PREFS_KEY);
+    } catch {}
+  }
+
   // Topic chips always show. An older "Show topic chips" switch could hide them and was saved in
   // this browser; drop that saved setting so it can never hide the chips again.
   function dropOldChipsPref() {
@@ -243,6 +266,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     const chipsLabel = $("[data-chips-label]");
     const pop = root.querySelector<HTMLElement>("[data-pop]");
     const forgetBtn = root.querySelector<HTMLButtonElement>("[data-forget]");
+    const collapseBox = root.querySelector<HTMLInputElement>("[data-collapse]");
     const streets: Record<string, string> = JSON.parse(root.dataset.streets || "{}");
     const addresses: Record<string, string> = JSON.parse(root.dataset.addresses || "{}");
     const flagChips = root.dataset.chips !== "false";
@@ -256,7 +280,8 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     let slug = root.dataset.listing || "";
     let slug2 = "";
     let busy = false;
-    let showAll = false;
+    let collapse = readCollapse(); // Settings toggle, off by default
+    let showAll = false; // only used while collapse is on
     const entries: Entry[] = [];
     let cur = -1;
 
@@ -328,18 +353,10 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       renderChips();
     }
 
-    // Chip order is worked out once when the box loads (most-asked topics first), so
-    // chips never rearrange themselves while the buyer is using the box. Summary is
-    // not in this list: it lives in the fixed first slot (after Compare, when two homes are picked).
-    function computeOrder() {
-      const { t } = readTopics();
-      const rank = (k: string) => TOPIC_IDS.indexOf(k);
-      const rest = TOPIC_IDS.filter((k) => k !== "summary");
-      const asked = Object.keys(t).filter((k) => k !== "summary").sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
-      return asked.concat(rest.filter((k) => !asked.includes(k)));
-    }
-    let topicOrder = computeOrder();
-    function chipOrder() { return { order: topicOrder }; }
+    // Chip order is fixed and never changes (not by use, last click, address or anything else):
+    // Summary first, then TOPIC_IDS in order, with Similar neighborhoods last.
+    const TOPIC_ORDER = TOPIC_IDS.filter((k) => k !== "summary");
+    function chipOrder() { return { order: TOPIC_ORDER }; }
     function renderChips() {
       const focusedKey = chipsEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).getAttribute("data-chip") : null;
       chipsEl.textContent = "";
@@ -348,7 +365,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       const showTopics = chipsOn();
       chipsLabel.hidden = !showTopics;
       const { order } = chipOrder();
-      const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
+      const shown = showTopics ? (!collapse || showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
       const showCompare = !!slug2;
       const visible = (showCompare ? ["compare"] : []).concat(["summary"], shown);
       // The chip for the answer on screen reads "Clear". A typed question (or a chip that is
@@ -365,7 +382,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
         const [label, q] = CHIP[tid];
         chipsEl.appendChild(toggleChip(tid, label, q, activeKey === tid, busy, () => ask(q, tid)));
       }
-      if (showTopics && order.length > CHIPS_SHOWN - 1) {
+      if (showTopics && collapse && order.length > CHIPS_SHOWN - 1) {
         const more = el("button", linkClass, showAll ? "fewer" : "more") as HTMLButtonElement;
         more.type = "button";
         more.setAttribute("data-more", "");
@@ -390,7 +407,16 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && settingsOpen) { setPop(false); chipsEl.querySelector<HTMLElement>('[data-chip="settings"]')?.focus(); }
     });
-    forgetBtn?.addEventListener("click", () => { clearTopics(); topicOrder = computeOrder(); renderChips(); });
+    forgetBtn?.addEventListener("click", () => { clearTopics(); renderChips(); });
+    if (collapseBox) {
+      collapseBox.checked = collapse;
+      collapseBox.addEventListener("change", () => {
+        collapse = collapseBox.checked;
+        showAll = false;
+        writeCollapse(collapse);
+        renderChips();
+      });
+    }
 
 
 
