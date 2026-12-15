@@ -545,7 +545,7 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
           else if (ev.t === "replace") { raw = ev.text || ""; showCard(); renderRich(body, raw); }
           else if (ev.t === "error") { failed = ev.message || "The AI is unavailable right now. Please try again in a moment."; }
           else if (ev.t === "done") {
-            if (Array.isArray(ev.sources) && ev.sources.length) foot.appendChild(el("p", "text-xs leading-snug text-muted", "Source: Dream Neighborhood Data (" + ev.sources.join("; ") + ")."));
+            if (Array.isArray(ev.sources) && ev.sources.length) foot.appendChild(el("p", "text-xs leading-snug text-muted", "Data consulted: Dream Neighborhood Data (" + ev.sources.join("; ") + ")."));
             if (ev.attribution) foot.appendChild(el("p", "text-xs leading-snug text-muted", ev.attribution));
           }
         }
