@@ -1,9 +1,11 @@
 ---
 // "Talk to your AI about this neighborhood": a small card that sits under the
-// Ask card. The button opens Grok (grok.com/?q=...) with a neutral prompt about
-// this home or area. Grok opens in the visitor's own account, so the Dream
-// Neighborhood connector is only there once they add it themselves.
-// Note: grok.com/?q= sends the prompt right away (it does not wait in the box).
+// Ask card. A tap on the button opens Grok (voice) with a prompt about this home or area.
+// A long press (or right-click / the menu key) opens a small menu to pick a different AI:
+// Grok, ChatGPT, Claude (the same list as my-ai-workout.com, minus Gemini, which has no URL prefill).
+// Every AI gets the same prompt, which always includes the connector URL.
+// Notes: grok.com/?q= sends the prompt right away. chatgpt.com/?q= and claude.ai/new?q= fill the
+// composer (the vendors don't document them, but they are widely observed; my-ai-workout uses claude.ai/new?q=).
 const {
   address = null, // full street address (listing pages)
   area = null, // area name (neighborhood pages)
@@ -24,7 +26,10 @@ const q = encodeURIComponent(prompt);
 const typedHref = `https://grok.com/?q=${q}`;
 const appVoiceHref = `xai-grok://voice?q=${q}`;
 const webVoiceHref = `https://grok.com/?voice=true&q=${q}`;
-const what = address ? "this home's neighborhood" : area ? "this neighborhood" : "any neighborhood";
+// Other AIs for the long-press menu: typed prefill links only (no invented voice links).
+const chatgptHref = `https://chatgpt.com/?q=${q}`;
+const claudeHref = `https://claude.ai/new?q=${q}`;
+const menuId = `${id}-menu`;
 ---
 <section
   id={id}
@@ -37,23 +42,50 @@ const what = address ? "this home's neighborhood" : area ? "this neighborhood" :
       <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
     </div>
     <h2 id={`${id}-h`} class="font-display text-[1.6rem] leading-tight text-ink sm:text-3xl">Talk to your AI about this neighborhood</h2>
-    <p class="mx-auto max-w-md text-base text-ink-soft">Ask about {what} out loud with Grok's voice mode.</p>
     <div>
       <a
         href={webVoiceHref}
         target="_blank"
         rel="noopener noreferrer"
         data-talk-grok
+        data-talk-main
+        title="Long press to choose a different AI"
+        aria-describedby={`${id}-lp`}
+        draggable="false"
         data-app-voice={appVoiceHref}
         data-web-voice={webVoiceHref}
-        class="inline-flex h-12 items-center gap-2 rounded-full bg-forest px-7 text-base font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        class="inline-flex h-12 select-none items-center gap-2 rounded-full bg-forest px-7 text-base font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest [-webkit-touch-callout:none]"
       >Talk to Grok<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>
+      <span id={`${id}-lp`} class="sr-only">Long press, right-click, or press the menu key or arrow down to choose a different AI.</span>
     </div>
     <p class="-mt-1 text-sm text-ink-soft">Voice didn't start? <a href={typedHref} target="_blank" rel="noopener noreferrer" data-talk-typed class="font-medium text-forest underline underline-offset-2">Open as a typed chat</a></p>
-    <p data-talk-note class="mx-auto max-w-lg rounded-2xl bg-cream px-4 py-3 text-left text-[13.5px] leading-relaxed text-ink-soft">
-      Opens Grok in voice mode in your own account. If it opens as a chat instead, tap Grok's voice button or use the typed chat link. Until you add the Dream Neighborhood connector once, Grok answers from general knowledge and web search, not our data. To add it, go to <a href="https://grok.com/connectors" target="_blank" rel="noopener noreferrer" class="font-medium text-forest underline underline-offset-2">grok.com/connectors</a>, tap New Connector, then Custom, and enter <span class="font-medium text-ink [overflow-wrap:anywhere]">https://data.dreamneighborhood.com/mcp</span>.
-    </p>
     <p data-talk-footer class="text-center text-[11.5px] leading-snug text-muted">Powered by Dream Neighborhood<sup class="relative top-[-0.05em] align-super text-[0.7em] leading-[0] [font-family:'Urbanist','Segoe_UI_Symbol','Arial_Unicode_MS','DejaVu_Sans',Arial,system-ui,sans-serif]">&trade;</sup></p>
+  </div>
+  <div
+    id={menuId}
+    data-talk-menu
+    hidden
+    class="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 p-0 sm:items-center sm:p-6"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={`${menuId}-t`}
+      class="w-full max-w-sm rounded-t-3xl bg-white p-5 text-left shadow-card sm:rounded-3xl"
+    >
+      <div class="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h3 id={`${menuId}-t`} class="font-display text-xl text-ink">Talk with a different AI</h3>
+          <p class="mt-0.5 text-sm text-ink-soft">Opens the AI you pick with the same question.</p>
+        </div>
+        <button type="button" data-talk-close aria-label="Close" class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/15 bg-white text-xl leading-none text-muted transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">&#x2715;</button>
+      </div>
+      <ul class="flex flex-col gap-2.5" role="list">
+        <li><a data-talk-opt="grok" data-talk-grok data-app-voice={appVoiceHref} data-web-voice={webVoiceHref} href={webVoiceHref} target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center gap-3 rounded-2xl bg-[#18181b] px-4 py-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><span aria-hidden="true" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-lg">&#x1D54F;</span><span class="font-semibold">Grok</span><span class="ml-auto text-sm text-white/70">voice<span class="sr-only"> (opens in a new tab)</span></span></a></li>
+        <li><a data-talk-opt="chatgpt" href={chatgptHref} target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center gap-3 rounded-2xl bg-[#10a37f] px-4 py-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><span aria-hidden="true" class="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-lg">&#x25CE;</span><span class="font-semibold">ChatGPT</span><span class="ml-auto text-sm text-white/80">chat<span class="sr-only"> (opens in a new tab)</span></span></a></li>
+        <li><a data-talk-opt="claude" href={claudeHref} target="_blank" rel="noopener noreferrer" class="flex min-h-12 items-center gap-3 rounded-2xl bg-[#c4623a] px-4 py-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><span aria-hidden="true" class="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-lg">&#x2733;</span><span class="font-semibold">Claude</span><span class="ml-auto text-sm text-white/80">chat<span class="sr-only"> (opens in a new tab)</span></span></a></li>
+      </ul>
+    </div>
   </div>
 </section>
 <script>
@@ -65,5 +97,63 @@ const what = address ? "this home's neighborhood" : area ? "this neighborhood" :
     } else if (a.dataset.webVoice) {
       a.href = a.dataset.webVoice;
     }
+  });
+
+  // Long press (same as my-ai-workout.com: 500 ms, 10 px slop, pointer events for touch, pen and mouse,
+  // contextmenu for right-click / the menu key) opens the AI picker. A press that opens the menu never taps.
+  const LP_MS = 500, LP_SLOP = 10;
+  document.querySelectorAll<HTMLElement>("[data-talk-card]").forEach((card) => {
+    const btn = card.querySelector<HTMLAnchorElement>("[data-talk-main]");
+    const menu = card.querySelector<HTMLElement>("[data-talk-menu]");
+    if (!btn || !menu) return;
+    const closeBtn = menu.querySelector<HTMLButtonElement>("[data-talk-close]")!;
+    const opts = Array.from(menu.querySelectorAll<HTMLAnchorElement>("[data-talk-opt]"));
+    let timer: number | undefined, x = 0, y = 0, fired = false, openedAt = 0;
+    const clear = () => { if (timer) { clearTimeout(timer); timer = undefined; } };
+    const focusables = () => [closeBtn, ...opts];
+    function openMenu() {
+      clear();
+      fired = true;
+      openedAt = Date.now();
+      try { navigator.vibrate?.(15); } catch {}
+      menu!.hidden = false;
+      opts[0].focus();
+    }
+    function closeMenu(restore = true) {
+      if (menu!.hidden) return;
+      menu!.hidden = true;
+      if (restore) btn!.focus();
+    }
+    btn.addEventListener("pointerdown", (e) => {
+      fired = false; clear();
+      if (e.button > 0) return;
+      x = e.clientX; y = e.clientY;
+      timer = window.setTimeout(openMenu, LP_MS);
+    });
+    btn.addEventListener("pointermove", (e) => { if (timer && (Math.abs(e.clientX - x) > LP_SLOP || Math.abs(e.clientY - y) > LP_SLOP)) clear(); });
+    ["pointerup", "pointercancel", "pointerleave", "dragstart"].forEach((n) => btn.addEventListener(n, clear));
+    // Right-click, the menu key, Shift+F10 and a long press on Android all end up here.
+    btn.addEventListener("contextmenu", (e) => { e.preventDefault(); if (menu.hidden) openMenu(); });
+    // Keyboard: Arrow Down or Up opens the menu (Enter still opens Grok).
+    btn.addEventListener("keydown", (e) => { fired = false; if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openMenu(); } });
+    // A long press must not also be a tap: swallow the click that follows it.
+    btn.addEventListener("click", (e) => { if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    // Close: the X, Escape, a tap on the dim area, or picking an AI. Tab stays inside the menu.
+    closeBtn.addEventListener("click", () => closeMenu());
+    menu.addEventListener("click", (e) => { if (e.target === menu && Date.now() - openedAt > 400) closeMenu(); });
+    opts.forEach((o) => o.addEventListener("click", () => closeMenu(false)));
+    menu.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(); return; }
+      const items = focusables();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      if (e.key === "Tab") {
+        e.preventDefault();
+        items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const j = opts.indexOf(document.activeElement as HTMLAnchorElement);
+        opts[(j + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length].focus();
+      }
+    });
   });
 </script>
