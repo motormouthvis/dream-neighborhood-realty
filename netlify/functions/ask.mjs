@@ -660,6 +660,7 @@ function notCoveredCard(labels, kind) {
   return { tool: null, title: "Not in this dataset", text: "I couldn't match that to something Dream Neighborhood Data covers. I can answer questions about " + CAN_ANSWER + ".", facts };
 }
 
+const fallbacks = new WeakMap(); // request -> why the AI path fell back to the standard answer (shown in a response header)
 async function handle(req, context) {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "anon";
@@ -733,8 +734,10 @@ async function handle(req, context) {
     const lim = aiLimited(ip);
     if (lim === "ip") return json({ error: "rate_limited", message: "That's a lot of AI questions at once. Give it a minute and ask again." }, 429);
     if (!lim) {
-      const ai = await freeformResponse({ q, address, slug: p.slug, dn });
+      const info = {};
+      const ai = await freeformResponse({ q, address, slug: p.slug, dn, info });
       if (ai) return ai;
+      fallbacks.set(req, info.reason || "unknown");
     }
   }
 
@@ -788,6 +791,7 @@ export default async (req, context) => {
   }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const res = await handle(req, context);
+  if (fallbacks.has(req)) res.headers.set("x-ask-ai-fallback", fallbacks.get(req));
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
   return res;
 };

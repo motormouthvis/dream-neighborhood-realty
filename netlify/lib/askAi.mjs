@@ -30,7 +30,7 @@ export function aiLimited(ip) {
 
 // ---- which dn-data sections a question needs (default: everything) ----
 const SECTION_RE = {
-  history: /histor|found|origin|settle|past\b|heritage|how old|named|notable|famous|economy|industr|employer|culture|fun fact|about (the |this )?(city|town)|the city|tell me about|overview|summar|everything|all about/i,
+  history: /histor|found|origin|settle|past\b|heritage|how old|named|notable|famous|economy|industr|employer|culture|fun fact|about (the |this )?(city|town)|tell me about|overview|summar|everything|all about/i,
   schools: /school|district|teacher|educat|student|elementary|middle|high school|kindergarten|class\b|classes|learn|rating|rate\b|graduat|test score|proficien/i,
   crime: /crime|safe|safety|police|violent|theft|burglar|robber|danger|secure|property crime/i,
   climate: /flood|fire|wildfire|hazard|risk|climate|storm|earthquake|heat|hurricane|tornado|wind|disaster|natural|weather/i,
@@ -156,9 +156,9 @@ const nd = (o) => JSON.stringify(o) + "\n";
 const SOURCES = { schools: "NCES Common Core of Data, EDFacts and CRDC", crime: "FBI Crime Data Explorer and Dream Neighborhood crime estimates", hazard: "FEMA National Risk Index", housing: "Redfin market data", census: "U.S. Census Bureau American Community Survey", places: "Overture Maps places", history: "Wikipedia (CC BY-SA 4.0)" };
 
 // Returns a streaming Response, or null when AI is unavailable (caller falls back to the standard answer).
-export async function freeformResponse({ q, address, slug, dn, signal }) {
+export async function freeformResponse({ q, address, slug, dn, info = {} }) {
   const key = process.env.XAI_API_KEY;
-  if (!key || process.env.ASK_AI_DISABLED === "1") return null;
+  if (!key || process.env.ASK_AI_DISABLED === "1") { info.reason = "disabled"; return null; }
   const ck = slug + "|" + address + "|" + norm(q);
   const hit = cache.get(ck);
   const headers = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" };
@@ -170,7 +170,7 @@ export async function freeformResponse({ q, address, slug, dn, signal }) {
   let nb = null, hist = null;
   try {
     [nb, hist] = await Promise.all([dn("neighborhood/", { address }), sections.has("history") ? dn("city-history/", { address }) : null]);
-  } catch (e) { console.warn("ask-ai: dn-data fetch failed", String(e?.message || e)); return null; }
+  } catch (e) { info.reason = "dn-data:" + String(e?.message || e).slice(0, 40); console.warn("ask-ai: dn-data fetch failed", info.reason); return null; }
   const { json: ctx, used } = buildContext(sections, nb, hist);
   const sources = used.map((u) => SOURCES[u]).filter(Boolean);
   const attribution = used.includes("history") && hist?.attribution ? String(hist.attribution) : "";
@@ -192,8 +192,8 @@ export async function freeformResponse({ q, address, slug, dn, signal }) {
         ],
       }),
     });
-  } catch (e) { clearTimeout(timer); console.warn("ask-ai: xai request failed", String(e?.name || e)); return null; }
-  if (!up.ok || !up.body) { clearTimeout(timer); console.warn("ask-ai: xai status", up.status); try { await up.body?.cancel(); } catch {} return null; }
+  } catch (e) { clearTimeout(timer); info.reason = "xai-request:" + String(e?.name || e).slice(0, 40); console.warn("ask-ai: xai request failed", info.reason); return null; }
+  if (!up.ok || !up.body) { clearTimeout(timer); info.reason = "xai-status:" + up.status; console.warn("ask-ai: xai status", up.status); try { await up.body?.cancel(); } catch {} return null; }
 
   const enc = new TextEncoder();
   const stream = new ReadableStream({
