@@ -660,6 +660,7 @@ function notCoveredCard(labels, kind) {
   return { tool: null, title: "Not in this dataset", text: "I couldn't match that to something Dream Neighborhood Data covers. I can answer questions about " + CAN_ANSWER + ".", facts };
 }
 
+const INSTANCE = Math.random().toString(36).slice(2, 7); // which warm function instance served the request (diagnostic header)
 const fallbacks = new WeakMap(); // request -> why the AI path fell back to the standard answer (shown in a response header)
 async function handle(req, context) {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -792,6 +793,7 @@ export default async (req, context) => {
   }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const res = await handle(req, context);
+  res.headers.set("x-ask-instance", INSTANCE);
   if (fallbacks.has(req)) res.headers.set("x-ask-ai-fallback", fallbacks.get(req));
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
   return res;
