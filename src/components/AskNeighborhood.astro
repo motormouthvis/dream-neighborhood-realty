@@ -140,29 +140,33 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
 </section>
 
 <script>
-  type Fact = { label: string; value: string; sub?: string | null };
-  type Answer = { title: string; text: string; facts?: Fact[]; table?: { cols: { head: string; cells: string[] }[]; rows: string[] }; source?: string };
+  type Fact = { label: string; value: string; sub?: string | null; group?: string };
+  type Answer = { title: string; text: string; facts?: Fact[]; list?: { title: string; lines: string[] }[]; table?: { cols: { head: string; cells: string[] }[]; rows: string[] }; source?: string };
   type Entry = { el: HTMLElement; slug: string; slug2: string; topic: string | null; q: string };
 
   const COOKIE = "dn_ask_topics";
   const COOKIE_MAX = 1000;
   const PREFS_KEY = "dn_ask_prefs";
   // Chip priority follows the Dream Neighborhood widget's own tab order.
-  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar"];
+  const TOPIC_IDS = ["summary", "demographics", "people", "safety", "history", "schools", "market", "amenities", "walkbike", "risk", "similar"];
   const CHIPS_SHOWN = 6;
   const CHIP: Record<string, [string, string]> = {
     summary: ["Summary", "Give me a summary of this neighborhood."],
+    demographics: ["Demographics", "How many people live here?"],
     people: ["Education & employment", "What are education and jobs like here?"],
     safety: ["Crime", "What's crime like here?"],
     history: ["City information", "Tell me about this city."],
     schools: ["Schools", "What are the schools like?"],
     market: ["Housing & market", "What's the housing market like?"],
     amenities: ["What's nearby", "What's nearby?"],
+    walkbike: ["Walk & bike", "How easy is it to walk or bike to everyday places?"],
     risk: ["Flood & fire risk", "What's the flood and fire risk?"],
     similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
   };
   const TOPIC_RE: Record<string, RegExp> = {
     summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
+    demographics: /population|how many people|people live|density|crowded/i,
+    walkbike: /walk|bike|biking|bicycl|cycl|on foot/i,
     people: /income|earn|educat|degree|college|employ|jobs?\b/i,
     schools: /school|elementary|kindergarten|education|teacher|district/i,
     safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
@@ -464,7 +468,13 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
       card.appendChild(el("p", "mt-1.5 text-[15px] leading-relaxed text-ink-soft", a.text));
       if (a.facts && a.facts.length) {
         const grid = el("div", narrow ? "mt-4 grid grid-cols-1 gap-2.5" : "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2");
+        let lastGroup = "";
         for (const f of a.facts) {
+          // Sections (Housing, Prices, ...) get a small heading when the group changes.
+          if (f.group && f.group !== lastGroup) {
+            lastGroup = f.group;
+            grid.appendChild(el("h4", "col-span-full mt-2 text-sm font-semibold uppercase tracking-wide text-forest first:mt-0", f.group));
+          }
           const fc = el("div", "min-w-0 rounded-xl bg-paper px-3.5 py-2.5");
           fc.appendChild(el("div", "text-xs text-muted", f.label));
           fc.appendChild(el("div", "break-words text-[15px] font-semibold text-ink", f.value));
@@ -472,6 +482,16 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
           grid.appendChild(fc);
         }
         card.appendChild(grid);
+      }
+      if (a.list && a.list.length) {
+        const ol = el("ol", "mt-4 flex flex-col gap-2.5");
+        a.list.forEach((it) => {
+          const li = el("li", "rounded-xl bg-paper px-3.5 py-2.5");
+          li.appendChild(el("div", "text-[15px] font-semibold text-ink", it.title));
+          it.lines.forEach((ln) => li.appendChild(el("div", "text-xs text-muted", ln)));
+          ol.appendChild(li);
+        });
+        card.appendChild(ol);
       }
       if (a.table && a.table.cols && a.table.cols.length) {
         const sc = el("div", "mt-4 overflow-x-auto");
