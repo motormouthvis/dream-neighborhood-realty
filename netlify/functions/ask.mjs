@@ -280,7 +280,12 @@ function analyze(raw) {
 const NA = "Not available";
 const has = (v) => v != null && v !== "" && !Number.isNaN(v);
 const val = (v, fmt) => (has(v) ? fmt(v) : NA);
-const per1k = (rate, g) => (has(rate) ? `${Number(rate).toFixed(1)} per 1,000${g ? ` · grade ${g}` : ""}` : NA);
+// Crime is shown as a rate per 1,000 residents next to the national average; no letter grades (Bill, 2026-12-15).
+// dn-data's crime response has no national average, so these are the FBI's 2023 national rates
+// (violent 363.8 and property 1,916.7 per 100,000 = 3.64 and 19.2 per 1,000; FBI "Crime in the Nation, 2023",
+// as reported by Axios 2024-09-23), rounded to one decimal.
+const NATIONAL_PER_1K = { violent: 3.6, property: 19.2 };
+const per1k = (rate, kind) => (has(rate) ? `${Number(rate).toFixed(1)} per 1,000 (national avg ${NATIONAL_PER_1K[kind].toFixed(1)})` : NA);
 const cap = (s) => String(s || "").replace(/^\w/, (m) => m.toUpperCase());
 
 function nearestPublic(list, level) {
@@ -328,18 +333,18 @@ function schoolsAnswer(nb) {
 function safetyAnswer(nb) {
   const t = nb?.crime?.tract, z = nb?.crime?.zip, c = nb?.crime?.place?.estimate;
   const text = t
-    ? `Estimated crimes per 1,000 residents a year, for this neighborhood, its ZIP code and the city as a whole. Letter grades are estimates, not an official rating.`
+    ? `Estimated crimes per 1,000 residents a year, for this neighborhood, its ZIP code and the city as a whole, next to the national average (FBI, 2023).`
     : "Dream Neighborhood Data doesn't have a neighborhood crime estimate for this address; city-wide figures are shown where available.";
   return {
     tool: "get_crime", title: "Crime",
     text,
     facts: [
-      { label: "Violent crime, this neighborhood", value: per1k(t?.violent_rate_per_1k, t?.violent_grade) },
-      { label: "Property crime, this neighborhood", value: per1k(t?.property_rate_per_1k, t?.property_grade) },
-      { label: "Violent crime, this ZIP code", value: per1k(z?.violent_rate_per_1k, z?.violent_grade) },
-      { label: "Property crime, this ZIP code", value: per1k(z?.property_rate_per_1k, z?.property_grade) },
-      { label: "Violent crime, city-wide", value: per1k(c?.violent_rate_per_1k, c?.violent_grade), sub: c?.source_years ? `Reported ${c.source_years}` : null },
-      { label: "Property crime, city-wide", value: per1k(c?.property_rate_per_1k, c?.property_grade), sub: c?.source_years ? `Reported ${c.source_years}` : null },
+      { label: "Violent crime, this neighborhood", value: per1k(t?.violent_rate_per_1k, "violent") },
+      { label: "Property crime, this neighborhood", value: per1k(t?.property_rate_per_1k, "property") },
+      { label: "Violent crime, this ZIP code", value: per1k(z?.violent_rate_per_1k, "violent") },
+      { label: "Property crime, this ZIP code", value: per1k(z?.property_rate_per_1k, "property") },
+      { label: "Violent crime, city-wide", value: per1k(c?.violent_rate_per_1k, "violent"), sub: c?.source_years ? `Reported ${c.source_years}` : null },
+      { label: "Property crime, city-wide", value: per1k(c?.property_rate_per_1k, "property"), sub: c?.source_years ? `Reported ${c.source_years}` : null },
     ],
     source: [t?.method_text, c?.attribution].filter(Boolean).join(" ") || "FBI Crime Data Explorer via Dream Neighborhood Data.",
   };
