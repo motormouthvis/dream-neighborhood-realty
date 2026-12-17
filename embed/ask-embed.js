@@ -1,9 +1,25 @@
-// Ask Dream Neighborhood — embeddable prototype.
+// Ask Dream Neighborhood — embeddable card.
+//
+// Pop-up (default). One tag, a floating button, a panel with the ask box
+// and Talk to Grok:
 //
 //   <script src="https://dreamneighborhoodrealty.com/embed/ask.js" async></script>
 //
-// Optional settings, set on the script tag (all default to on; "false", "0",
-// "no" or "off", in any case, turn one off):
+// Inline, in place, for anyone who already embeds the box in the page:
+//
+//   <script src="https://dreamneighborhoodrealty.com/embed/ask.js" async data-mode="inline"></script>
+//
+// Or drop a container where it should sit (this stays inline even without
+// data-mode, so existing installs keep their layout):
+//
+//   <div data-dn-ask></div>
+//   <script src="https://dreamneighborhoodrealty.com/embed/ask.js" async></script>
+//
+// data-mode on the script tag wins: "popup" or "inline" ("pop-up" is popup).
+// data-address="123 Main St, City, ST 12345" overrides auto-detect.
+//
+// Optional settings, set on the script tag or the container (all default to
+// on; "false", "0", "no" or "off", in any case, turn one off):
 //   data-chips="false"        hide the topic chips
 //   data-auto-detect="false"  don't read the address from the host page
 //                             (a data-address on the tag is still honoured;
@@ -20,6 +36,8 @@
 // Questions go to /api/ask on the script's own origin; the API key never
 // leaves the server.
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
+import { grokHref } from "./grok-prompt.js";
+import { resolveMode } from "./mode.js";
 
 (function () {
   "use strict";
@@ -35,6 +53,7 @@ import { detectPageAddress } from "../vendor/address-detector/detect-address.js"
   // ---------- styles (scoped to the shadow root) ----------
   const CSS = `
 :host { all: initial; display: block; contain: content; }
+:host([data-dn-mode="popup"]) { contain: none; position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; pointer-events: none; z-index: 2147483000; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .dn { letter-spacing: normal; word-spacing: normal; text-transform: none; text-indent: 0; text-shadow: none; text-decoration: none; font-style: normal; font-weight: 400; font-variant: normal; white-space: normal; direction: ltr; visibility: visible; font-family: "Urbanist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14201d; line-height: 1.45; -webkit-font-smoothing: antialiased; text-align: left; font-size: 16px; }
@@ -128,7 +147,24 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .tag { margin: 0; font-size: 13px; font-weight: 600; color: #3b5550; }
 @container (min-width: 600px) { .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .head, .body { padding-left: 16px; padding-right: 16px; } h2 { font-size: 20px; } .view { padding: 12px; } .foot { padding: 10px 16px; } }
-@media (prefers-reduced-motion: reduce) { .pending i { animation: none; } }
+.grok { display: flex; align-items: center; justify-content: center; margin-top: 12px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #3b5550; background: #fff; color: #3b5550; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.grok:hover { background: #f6f2e9; }
+.grok:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.launcher { pointer-events: auto; position: fixed; z-index: 3; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #3b5550; color: #fff; font: 600 15px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(20,32,29,.75); }
+.launcher:hover { background: #2a3e3a; }
+.launcher:focus-visible { outline: 2px solid #14201d; outline-offset: 3px; }
+.launcher svg { display: block; }
+.scrim { pointer-events: auto; position: fixed; inset: 0; z-index: 1; background: rgba(20,32,29,.38); }
+.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(440px, calc(100vw - 32px)); max-height: min(740px, calc(100dvh - 96px - env(safe-area-inset-bottom))); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 24px; outline: none; }
+.dialog .card { margin: 0; }
+.xclose { flex: none; margin-left: auto; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; font-size: 22px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
+.xclose:hover { border-color: #3b5550; color: #3b5550; }
+.xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+@media (max-width: 520px) {
+  .dialog { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); max-height: calc(100dvh - 92px - env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .pending i, .dialog, .scrim, .launcher { animation: none; transition: none; } }
+@media print { .launcher, .scrim, .dialog { display: none !important; } }
 `;
 
   const ICON_SEND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -211,10 +247,16 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const OFF_RE = /^(false|0|no|off)$/i;
 
   // ---------- mount point ----------
-  // Manual override + placement: <div data-dn-ask data-address="…"></div>,
-  // or data-address="…" on the script tag. With neither, we render right
-  // after the script tag and auto-detect (unless data-auto-detect="false").
+  // Pop-up is the default for a plain script tag. Inline when data-mode="inline"
+  // or when a [data-dn-ask] container is on the page (existing installs).
+  // data-address on the container or the script tag still overrides detection.
   const container = document.querySelector("[data-dn-ask]");
+  const mode = resolveMode({
+    scriptMode: script && script.getAttribute("data-mode"),
+    containerMode: container && container.getAttribute("data-mode"),
+    hasContainer: !!container,
+  });
+  const popup = mode === "popup";
   function flag(names) {
     for (const holder of [container, script]) {
       if (!holder) continue;
@@ -229,12 +271,49 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const FLAG_CONTROLS = flag(["data-controls", "data-show-controls"]);
 
   let host;
-  if (container) {
+  if (popup) {
+    host = document.createElement("div");
+    host.setAttribute("data-dn-ask-popup", "");
+    host.setAttribute("data-dn-mode", "popup");
+    // Inline !important so an IDX stylesheet can't restyle the host element
+    // itself (shadow DOM already isolates everything inside it). `all` is
+    // omitted: as a shorthand it would reset the longhands below.
+    host.style.cssText = [
+      "position: fixed",
+      "inset: 0",
+      "z-index: 2147483000",
+      "pointer-events: none",
+      "display: block",
+      "width: 100vw",
+      "height: 100vh",
+      "max-width: none",
+      "max-height: none",
+      "min-width: 100vw",
+      "min-height: 100vh",
+      "margin: 0",
+      "padding: 0",
+      "border: none",
+      "background: transparent",
+      "overflow: visible",
+      "contain: none",
+      "transform: none",
+    ].join(" !important; ") + " !important;";
+    const attachPopup = () => {
+      const parent = document.body || document.documentElement;
+      if (!host.isConnected) parent.appendChild(host);
+      host.setAttribute("popover", "manual");
+      try { if (!host.matches(":popover-open")) host.showPopover(); } catch (e) {}
+    };
+    if (document.body) attachPopup();
+    else document.addEventListener("DOMContentLoaded", attachPopup, { once: true });
+  } else if (container) {
     host = container;
+    host.setAttribute("data-dn-mode", "inline");
   } else {
     host = document.createElement("div");
+    host.setAttribute("data-dn-mode", "inline");
     if (script && script.parentNode) script.parentNode.insertBefore(host, script.nextSibling);
-    else document.body.appendChild(host);
+    else (document.body || document.documentElement).appendChild(host);
   }
   const manual = ((container && container.getAttribute("data-address")) || (script && script.getAttribute("data-address")) || "").trim();
 
@@ -268,7 +347,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
     : "";
 
-  wrap.innerHTML =
+  const closeHtml = popup
+    ? '<button type="button" class="xclose" data-close aria-label="Close">&times;</button>'
+    : "";
+  const cardHtml =
     '<section class="card" aria-labelledby="t">' +
     '<div class="head"><div class="hl">' +
     '<span class="eyebrow">' + ICON_SPARK + ' Dream Neighborhood Data</span>' +
@@ -283,12 +365,13 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<div data-addr2 hidden style="margin-top:8px"><div class="addrline"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
     '<button type="button" class="xb" data-cmp-remove aria-label="Remove second address" title="Remove second address">&times;</button></div>' +
     '</div>' +
-    '</div></div>' +
+    '</div>' + closeHtml + '</div>' +
     '<div class="body">' +
     '<form data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
     '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />' +
     '<button class="send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
     '<p class="hint" data-hint>Ask anything about this home or neighborhood.</p>' +
+    '<a class="grok" data-grok hidden target="_blank" rel="noopener noreferrer">Talk to Grok</a>' +
     '<div class="chipwrap"><div class="chips" data-chips hidden></div></div>' + popHtml +
     '<p class="status" data-status hidden></p>' +
     '<div class="panel" data-panel hidden><div class="nav">' +
@@ -296,8 +379,18 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<span class="count" data-count aria-live="polite"></span>' +
     '<button type="button" data-next aria-label="Newer answer" title="Newer answer">' + ICON_NEXT + '</button></div>' +
     '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
-    '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API. Prototype.</div>' +
+    '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API.</div>' +
     '</section>';
+  if (popup) {
+    wrap.innerHTML =
+      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="Ask about the neighborhood">' +
+      ICON_SPARK + '<span>Ask</span></button>' +
+      '<div class="scrim" data-scrim hidden></div>' +
+      '<div class="dialog" id="dn-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="t" tabindex="-1" data-dialog hidden>' +
+      cardHtml + '</div>';
+  } else {
+    wrap.innerHTML = cardHtml;
+  }
 
   const $ = (sel) => root.querySelector(sel);
   const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]"), hint = $("[data-hint]");
@@ -306,6 +399,11 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
   const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
   const pop = $("[data-pop]"), forgetBtn = $("[data-forget]");
+  const grokEl = $("[data-grok]");
+  const launcher = popup ? $("[data-launcher]") : null;
+  const scrim = popup ? $("[data-scrim]") : null;
+  const dialog = popup ? $("[data-dialog]") : null;
+  const closeBtn = popup ? $("[data-close]") : null;
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
@@ -315,8 +413,89 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   let busy = false;
   let ready = false;
   let needAddress = false;
+  let dialogOpen = false;
+  let savedOverflow = null;
   const entries = []; // [{ el, topic, q }], oldest first
   let current = -1;
+
+  function syncGrok() {
+    if (!grokEl) return;
+    const href = grokHref(address);
+    if (!href) {
+      grokEl.hidden = true;
+      grokEl.removeAttribute("href");
+      return;
+    }
+    grokEl.href = href;
+    grokEl.hidden = false;
+  }
+  function showLauncher() {
+    if (launcher) launcher.hidden = false;
+  }
+  function lockPage(on) {
+    const doc = document.documentElement;
+    if (!doc) return;
+    if (on) {
+      if (savedOverflow !== null) return;
+      savedOverflow = doc.style.overflow;
+      doc.style.overflow = "hidden";
+    } else if (savedOverflow !== null) {
+      doc.style.overflow = savedOverflow;
+      savedOverflow = null;
+    }
+  }
+  function focusables(scope) {
+    const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(scope.querySelectorAll(sel)).filter((el) => !el.closest("[hidden]"));
+  }
+  function openPopup() {
+    if (!popup || dialogOpen) return;
+    dialogOpen = true;
+    scrim.hidden = false;
+    dialog.hidden = false;
+    launcher.setAttribute("aria-expanded", "true");
+    lockPage(true);
+    dialog.focus();
+  }
+  function closePopup() {
+    if (!popup || !dialogOpen) return;
+    dialogOpen = false;
+    scrim.hidden = true;
+    dialog.hidden = true;
+    launcher.setAttribute("aria-expanded", "false");
+    lockPage(false);
+    if (!launcher.hidden) launcher.focus();
+  }
+  if (popup) {
+    launcher.addEventListener("click", () => { if (dialogOpen) closePopup(); else openPopup(); });
+    closeBtn.addEventListener("click", closePopup);
+    scrim.addEventListener("click", closePopup);
+    root.addEventListener("keydown", (e) => {
+      if (!dialogOpen) return;
+      if (e.key === "Escape") {
+        if (settingsOpen) {
+          setPop(false);
+          const g = chips.querySelector('[data-chip="settings"]');
+          if (g) g.focus();
+        } else closePopup();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusables(dialog);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const active = root.activeElement;
+      if (e.shiftKey && (active === first || !active || !dialog.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
 
   function setStatus(msg, err) {
     statusEl.hidden = !msg;
@@ -462,6 +641,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     input.disabled = false;
     setStatus("");
     cmpAdd.hidden = !!address2 || !cmpForm.hidden;
+    syncGrok();
+    showLauncher();
     renderChips();
   }
   function wantAddress() {
@@ -475,6 +656,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     input.disabled = false;
     cmpAdd.hidden = true;
     closeCompareUi();
+    syncGrok();
+    showLauncher();
     renderChips();
   }
   input.disabled = true;
@@ -487,11 +670,14 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       window.__dnAskDetected = { address: r.address, source: r.source, found: r.found, waitedMs: r.waitedMs };
       if (r.found && r.address && !r.guessed) {
         setAddress(r.address, "detected");
+      } else if (popup) {
+        // No listing address: ask the buyer to type one. Don't leave a broken launcher.
+        wantAddress();
       } else {
         addrEl.textContent = "No address found on this page.";
         setStatus("We couldn't find a listing address here. A developer can set one with data-address=\"123 Main St, City, ST 12345\" on the script tag.", true);
       }
-    });
+    }).catch(() => { if (popup) wantAddress(); });
   }
   changeBtn.addEventListener("click", () => { wantAddress(); input.value = ""; input.focus(); });
 
@@ -531,6 +717,26 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   });
 
   // ---------- rendering (same answer card as the live tab, minus tool labels) ----------
+  const ERR_TITLE = {
+    not_configured: "Not connected yet",
+    invalid_key: "Check the data key",
+    limit_reached: "Monthly limit reached",
+    plan_not_configured: "Plan not ready",
+    outside_coverage: "No data for that place",
+    address_rejected: "Check the address",
+    bad_address: "Check the address",
+    origin_not_allowed: "This site isn't allowed",
+    rate_limited: "One moment",
+  };
+  function errorCard(j) {
+    const code = j && j.error;
+    return {
+      title: ERR_TITLE[code] || "Hmm",
+      text: (j && j.message) || "Live neighborhood data is unavailable right now. Please try again in a moment.",
+      facts: [],
+    };
+  }
+
   function renderAnswer(col, a) {
     const card = h("div", "a");
     card.appendChild(h("p", "t", a.title));
@@ -674,7 +880,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
         if (!res) {
           renderAnswer(col, { title: "Hmm", text: "Couldn't reach the neighborhood data service. Check your connection and try again.", facts: [] });
         } else if (!res.r.ok || !res.j.answers) {
-          renderAnswer(col, { title: "Hmm", text: res.j.message || "Live neighborhood data is unavailable right now. Please try again in a moment.", facts: [] });
+          renderAnswer(col, errorCard(res.j));
         } else {
           res.j.answers.forEach((a) => renderAnswer(col, a));
           // Only sites that show chips keep the remembered-topics cookie.

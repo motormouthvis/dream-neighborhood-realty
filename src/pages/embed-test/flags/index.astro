@@ -2,6 +2,7 @@
 // Unlisted: every partner setting side by side, so each can be tried by hand.
 // Each box is a separate page in a frame, exactly as a partner site would run it.
 import { cases, snippet } from "../../../data/embedCases.js";
+const withMode = (attrs) => ({ "data-mode": "inline", ...attrs });
 const origin =
   process.env.CONTEXT && process.env.CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL
     ? process.env.DEPLOY_PRIME_URL
@@ -35,8 +36,8 @@ const origin =
   <body>
     <div class="wrap">
       <h1>Ask Dream Neighborhood: partner settings</h1>
-      <p class="lead">A partner adds one line. Three optional settings go on that same tag. All default to on, so the plain line behaves exactly as before. Each box below is a separate partner-style page. Try typing a question, opening Settings, and Clear in each.</p>
-      <p class="lead"><code data-snippet-base>{snippet({}, "https://dreamneighborhoodrealty.com/embed/ask.js")}</code></p>
+      <p class="lead">A partner adds one line. With no data-mode, that line is the floating Ask pop-up. These frames pin data-mode="inline" so the box stays in the page, which is how an existing inline install keeps working. Three other settings go on that same tag and default to on. Try typing a question, opening Settings, and Clear in each.</p>
+      <p class="lead"><code data-snippet-base>{snippet({ "data-mode": "inline" }, "https://dreamneighborhoodrealty.com/embed/ask.js")}</code></p>
       <table>
         <thead><tr><th>Setting</th><th>Default</th><th>Turn it off with</th><th>What it does</th></tr></thead>
         <tbody>
@@ -50,7 +51,7 @@ const origin =
           <section data-case={c.slug}>
             <h2>{c.title}</h2>
             <p>{c.note}</p>
-            <code>{snippet(c.attrs, "https://dreamneighborhoodrealty.com/embed/ask.js")}</code>
+            <code>{snippet(withMode(c.attrs), "https://dreamneighborhoodrealty.com/embed/ask.js")}</code>
             <iframe src={origin + "/embed-test/flags/" + c.slug + "/"} title={c.title} loading="lazy"></iframe>
             <p><a href={"/embed-test/flags/" + c.slug + "/"}>Open on its own page</a></p>
           </section>

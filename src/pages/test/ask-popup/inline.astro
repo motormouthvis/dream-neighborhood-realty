@@ -1,0 +1,30 @@
+---
+// Inline half of /test/ask-popup/. A different real address from the parent title,
+// so this box is not a second copy of the pop-up's auto-detected home.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>6947 Oporto Drive, Los Angeles, CA 90068 | For Sale | DN Realty</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Georgia, serif; color: #14201d; background: #f4f6f5; }
+      main { max-width: 760px; margin: 0 auto; padding: 22px 16px 36px; }
+      h1 { font-weight: 500; font-size: 28px; margin: 0 0 6px; }
+      .meta { color: #52605a; margin: 0 0 12px; font-family: Arial, sans-serif; }
+      .slot { margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>6947 Oporto Drive, Los Angeles, CA 90068</h1>
+      <p class="meta">Hollywood Hills · 5 bed · 3 bath · sample listing</p>
+      <p>This page uses data-mode="inline", so the box sits here instead of floating. The address is also set with data-address, which overrides auto-detect.</p>
+      <div class="slot">
+        <script is:inline src="/embed/ask.js" async data-mode="inline" data-address="6947 Oporto Drive, Los Angeles, CA 90068"></script>
+      </div>
+    </main>
+  </body>
+</html>

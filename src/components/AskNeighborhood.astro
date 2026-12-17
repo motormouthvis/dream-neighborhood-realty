@@ -620,7 +620,18 @@ const addresses = Object.fromEntries(choices.map((c) => [c.slug, c.address]));
           if (!res) {
             renderAnswer(col, { title: "Something went wrong", text: "We couldn't reach the neighborhood service. Check your connection and try again.", facts: [] }, two);
           } else if (!res.r.ok || !res.j.answers) {
-            renderAnswer(col, { title: "Something went wrong", text: res.j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] }, two);
+            const errTitle: Record<string, string> = {
+              not_configured: "Not connected yet",
+              invalid_key: "Check the data key",
+              limit_reached: "Monthly limit reached",
+              plan_not_configured: "Plan not ready",
+              outside_coverage: "No data for that place",
+              address_rejected: "Check the address",
+              bad_address: "Check the address",
+              origin_not_allowed: "This site isn't allowed",
+              rate_limited: "One moment",
+            };
+            renderAnswer(col, { title: errTitle[res.j.error] || "Something went wrong", text: res.j.message || "We couldn't load neighborhood details just now. Please try again in a moment.", facts: [] }, two);
           } else {
             (res.j.answers as Answer[]).forEach((a) => renderAnswer(col, a, two));
             if (!res.j.compliant && !remembered) {
