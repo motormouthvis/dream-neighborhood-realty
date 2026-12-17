@@ -214,8 +214,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .dn-tabs { display: flex; gap: 6px; background: #f6f2e9; border-radius: 999px; padding: 4px; margin: 0 0 14px; }
 .dn-tab { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 9px 12px; font: 600 14px/1.2 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #6b7a72; cursor: pointer; }
 .dn-tab[aria-selected=true] { background: #3b5550; color: #fff; }
-.dn-addr { position: relative; display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
-.dn-addr input { flex: 1; min-width: 0; border: 1px solid #e3dccd; background: #fff; border-radius: 12px; padding: 11px 12px; font: 15px/1.3 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; }
+.dn-addr { position: relative; display: flex; gap: 6px; align-items: center; margin-bottom: 8px; overflow: visible; }
+.dn-acwrap { position: relative; flex: 1 1 0%; min-width: 0; }
+.dn-acwrap.open { z-index: 40; }
+.dn-addr input { display: block; width: 100%; border: 1px solid #e3dccd; background: #fff; border-radius: 12px; padding: 11px 12px; font: 15px/1.3 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; }
 .dn-addr input:focus { outline: 2px solid #3b5550; outline-offset: 0; border-color: #3b5550; }
 .dn-btn { border: 1px solid #3b5550; background: #fff; color: #3b5550; border-radius: 999px; padding: 9px 14px; font: 600 13px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
 .dn-btn:hover, .dn-btn[aria-pressed=true] { background: #3b5550; color: #fff; }
@@ -223,8 +225,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .dn-x { border: 0; background: transparent; color: #6b7a72; font-size: 20px; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; }
 .dn-x:hover { background: #f6f2e9; color: #14201d; }
 .dn-vs { font-size: 12px; color: #6b7a72; margin: 2px 0 4px 4px; }
-.dn-ac { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid #e3dccd; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,32,29,.12); z-index: 20; list-style: none; margin-left: 0; padding: 4px; max-height: 240px; overflow: auto; }
-.dn-ac li { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.dn-ac { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid #e3dccd; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,32,29,.18); z-index: 2; list-style: none; margin: 0; padding: 4px; max-height: 240px; overflow: auto; touch-action: manipulation; }
+.dn-ac li { padding: 11px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; touch-action: manipulation; }
 .dn-ac li.act, .dn-ac li:hover { background: #f6f2e9; }
 .dn-ac li.empty { color: #6b7a72; cursor: default; }
 .dn-pane { margin-top: 4px; }
@@ -280,7 +282,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .dn-starters .lbl { width: 100%; font-size: 12px; color: #6b7a72; text-transform: uppercase; letter-spacing: .07em; }
 .dn-talknote { margin-top: 12px; font-size: 13.5px; color: #38463f; background: #fff; border: 1px dashed #e3dccd; border-radius: 12px; padding: 10px 12px; }
 .answers { margin-top: 14px; border: 1px solid #e3dccd; border-radius: 18px; background: #fff; }
-@media (max-width: 600px) { .dn-addr { flex-wrap: wrap; } .dn-addr input { flex: 1 1 100%; } }
+@media (max-width: 600px) { .dn-addr { flex-wrap: wrap; } .dn-acwrap { flex: 1 1 100%; } }
 @media (max-width: 480px) { .dn-tiles { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .pending i, .dialog, .scrim, .launcher { animation: none; transition: none; } }
 @media print { .launcher, .scrim, .dialog, .dock { display: none !important; } }
@@ -477,7 +479,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const cardHtml =
     '<section class="card dnbox" aria-labelledby="t">' +
     '<h2 class="dn-title" id="t">Explore any Address or Neighborhood</h2>' +
-    '<div class="dn-addr" data-addr-row><input type="text" data-addr-input aria-label="Address" autocomplete="off" maxlength="200" placeholder="Enter an address or neighborhood">' +
+    '<div class="dn-addr" data-addr-row><div class="dn-acwrap"><input type="text" data-addr-input aria-label="Address" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="Enter an address or neighborhood"></div>' +
     '<button type="button" class="dn-btn" data-change>Change</button>' +
     '<button type="button" class="dn-btn" data-compare aria-pressed="false">Compare</button></div>' +
     '<div data-cmp-wrap></div>' +
@@ -967,28 +969,59 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
   }
   const EMPTY_SUGGEST = "No matching addresses yet — keep typing";
-  function attachAutocomplete(field, row, onValue) {
-    let list = null, items = [], act = -1, timer = 0, seq = 0, ctrl = null;
-    function close() { if (list) { list.remove(); list = null; } act = -1; items = []; }
+  function attachAutocomplete(field, anchor, onValue) {
+    let list = null, items = [], act = -1, timer = 0, seq = 0, ctrl = null, hold = false, poll = 0, seen = field.value;
+    function close() {
+      if (list) { list.remove(); list = null; }
+      anchor.classList.remove("open");
+      act = -1;
+      items = [];
+    }
+    function reveal() {
+      if (!list) return;
+      const vv = window.visualViewport;
+      const top = vv ? vv.offsetTop : 0;
+      const bottom = top + (vv ? vv.height : window.innerHeight);
+      const lr = list.getBoundingClientRect();
+      if (lr.top < top + 4 || bottom - lr.top < 72) field.scrollIntoView({ block: "start", inline: "nearest" });
+      const room = bottom - list.getBoundingClientRect().top - 8;
+      if (room > 72) list.style.maxHeight = Math.min(240, room) + "px";
+    }
     function showList() {
-      if (!list) { list = h("ul", "dn-ac"); list.setAttribute("role", "listbox"); row.appendChild(list); }
+      if (!list) {
+        list = h("ul", "dn-ac");
+        list.setAttribute("role", "listbox");
+        // The row's buttons sit under this list on a phone. Swallow the click
+        // so it can't fall through onto Change after a suggestion is chosen.
+        list.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+        anchor.appendChild(list);
+      }
+      anchor.classList.add("open");
       list.textContent = "";
-      if (!items.length) { list.appendChild(h("li", "empty", EMPTY_SUGGEST)); return; }
+      if (!items.length) { list.appendChild(h("li", "empty", EMPTY_SUGGEST)); requestAnimationFrame(reveal); return; }
       items.forEach((item, i) => {
         const li = h("li", i === act ? "act" : "", item.label);
         li.setAttribute("role", "option");
-        li.addEventListener("mousedown", (ev) => { ev.preventDefault(); choose(item); });
+        li.addEventListener("pointerdown", (ev) => {
+          if (ev.button > 0) return;
+          hold = true;
+          ev.preventDefault();
+          choose(item);
+        });
         list.appendChild(li);
       });
+      requestAnimationFrame(reveal);
     }
     function choose(item) {
       const value = item.query;
+      seen = value;
       field.value = value;
       seq++;
       if (ctrl) ctrl.abort();
       clearTimeout(timer);
-      close();
       if (onValue) onValue(value, true);
+      // Leave the list covering the buttons until the tap's click has landed.
+      setTimeout(() => { hold = false; close(); }, 400);
     }
     async function load(q) {
       if (ctrl) ctrl.abort();
@@ -1020,6 +1053,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     }
     function schedule() {
       const q = field.value.trim();
+      seen = field.value;
       act = -1;
       if (ctrl) ctrl.abort();
       clearTimeout(timer);
@@ -1027,7 +1061,27 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       close();
       timer = setTimeout(() => load(q), 180);
     }
-    field.addEventListener("input", () => { schedule(); if (onValue) onValue(field.value.trim(), false); });
+    function typed(committed) {
+      seen = field.value;
+      schedule();
+      if (onValue) onValue(field.value.trim(), !!committed);
+    }
+    // Gboard updates the value through composition and, inside a shadow root,
+    // sometimes without an input event. Poll while focused so that still opens the list.
+    function watch() { if (field.value !== seen) typed(false); }
+    field.addEventListener("input", () => typed(false));
+    field.addEventListener("compositionupdate", watch);
+    field.addEventListener("compositionend", () => typed(false));
+    field.addEventListener("focus", () => { seen = field.value; clearInterval(poll); poll = setInterval(watch, 200); });
+    field.addEventListener("blur", () => {
+      clearInterval(poll);
+      poll = 0;
+      setTimeout(() => {
+        if (hold) return;
+        if (root.activeElement !== field) close();
+      }, 300);
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (list) reveal(); });
     field.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && list) {
         e.stopPropagation();
@@ -1047,7 +1101,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       if (e.key === "ArrowDown") { e.preventDefault(); act = act < 0 ? 0 : (act + 1) % items.length; showList(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); act = act < 0 ? items.length - 1 : (act - 1 + items.length) % items.length; showList(); }
     });
-    field.addEventListener("blur", () => setTimeout(() => { if (root.activeElement !== field) close(); }, 150));
   }
   function refreshOpenAnswer() {
     if (busy || !ready || current < 0 || !entries[current] || !entries[current].q) return;
@@ -1088,8 +1141,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (compareBtn) compareBtn.setAttribute("aria-pressed", "false");
   }
   function openCompare() {
-    cmpWrap.innerHTML = '<div class="dn-vs">Compare with</div><div class="dn-addr" data-addr="2"><input type="text" data-cmp-input aria-label="Compare address" autocomplete="off" maxlength="200" placeholder="Enter a second address or neighborhood"><button type="button" class="dn-x" data-cmp-remove aria-label="Remove comparison" title="Remove">✕</button></div>';
-    const row = cmpWrap.querySelector(".dn-addr");
+    cmpWrap.innerHTML = '<div class="dn-vs">Compare with</div><div class="dn-addr" data-addr="2"><div class="dn-acwrap"><input type="text" data-cmp-input aria-label="Compare address" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="Enter a second address or neighborhood"></div><button type="button" class="dn-x" data-cmp-remove aria-label="Remove comparison" title="Remove">✕</button></div>';
+    const row = cmpWrap.querySelector(".dn-acwrap");
     const field = cmpWrap.querySelector("[data-cmp-input]");
     compareBtn.setAttribute("aria-pressed", "true");
     attachAutocomplete(field, row, (v, committed) => {
@@ -1102,7 +1155,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     field.focus();
     field.setSelectionRange(0, 0);
   }
-  attachAutocomplete(addrInput, addrRow, (v, committed) => {
+  attachAutocomplete(addrInput, addrRow.querySelector(".dn-acwrap"), (v, committed) => {
     address = v;
     ready = !!v;
     needAddress = !v;
