@@ -112,15 +112,17 @@ const facts = [
           </ul>
         </div>
 
-        {/* Every listing gets the same simple Ask box, locked to this home. */}
-        <div class="mt-10" id="ask-dream-neighborhood">
-          <AskNeighborhood
-            listing={p.slug}
-            heading="Ask about this neighborhood"
-            subheading=""
-          />
-          <TalkToYourAI address={fullAddress(p)} />
-        </div>
+        {/* Listings with the floating launcher use only that pop-up. The rest keep the inline card. */}
+        {!askPopup && (
+          <div class="mt-10" id="ask-dream-neighborhood">
+            <AskNeighborhood
+              listing={p.slug}
+              heading="Ask about this neighborhood"
+              subheading=""
+            />
+            <TalkToYourAI address={fullAddress(p)} />
+          </div>
+        )}
       </div>
 
       <!-- Sidebar -->
