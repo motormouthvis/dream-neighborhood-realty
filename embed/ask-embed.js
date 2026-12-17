@@ -20,8 +20,9 @@
 // the container. The script tag wins. Unknown values show both.
 // The launcher reads "Ask about the neighborhood" ("Ask" on a narrow phone),
 // in every mode. A speech bubble names the street and can be dismissed for
-// the session. On a desktop the panel opens at 640×640, can be resized from
-// the top and left, and remembers that size.
+// the session. On a desktop the panel opens at 640×800 (never taller than the
+// viewport minus 96px), can be resized from the top and left, and remembers
+// that size.
 // data-address="123 Main St, City, ST 12345" overrides auto-detect.
 //
 // Optional settings, set on the script tag or the container (all default to
@@ -185,7 +186,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .launcher svg { display: block; }
 .launcher .lab-short { display: none; }
 .scrim { pointer-events: auto; position: fixed; inset: 0; z-index: 1; background: rgba(20,32,29,.38); }
-.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(640px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 96px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; border-radius: 24px; outline: none; background: #fff; }
+.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(640px, calc(100vw - 32px)); height: min(800px, calc(100dvh - 96px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; border-radius: 24px; outline: none; background: #fff; }
 .dialog .card { margin: 0; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 0; box-shadow: none; border-radius: 0 0 24px 24px; background: transparent; }
 .popbar { pointer-events: auto; display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 10px 0; position: relative; z-index: 6; }
 .dialog .head { flex-wrap: nowrap; }
@@ -195,10 +196,12 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .xclose { font-size: 22px; line-height: 1; }
 .expand:hover, .xclose:hover { border-color: #3b5550; color: #3b5550; }
 .expand:focus-visible, .xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.rz { position: absolute; z-index: 3; touch-action: none; background: transparent; }
-.rz-top { top: 0; left: 18px; right: 0; height: 8px; cursor: ns-resize; }
-.rz-left { top: 18px; left: 0; bottom: 0; width: 8px; cursor: ew-resize; }
-.rz-corner { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; border-top-left-radius: 24px; background: linear-gradient(135deg, transparent 46%, rgba(20,32,29,.45) 46%, rgba(20,32,29,.45) 58%, transparent 58%); }
+/* Above .popbar (z-index 6). That bar is full width, so a lower handle never receives the drag. */
+.rz { position: absolute; z-index: 20; touch-action: none; background: transparent; }
+.rz-top { top: 0; left: 24px; right: 112px; height: 12px; cursor: ns-resize; }
+.rz-left { top: 24px; left: 0; bottom: 0; width: 12px; cursor: ew-resize; }
+.rz-corner { top: 0; left: 0; z-index: 21; width: 28px; height: 28px; cursor: nwse-resize; }
+.rz-corner::after { content: ""; position: absolute; top: 7px; left: 7px; width: 12px; height: 12px; border-top: 2px solid rgba(20,32,29,.55); border-left: 2px solid rgba(20,32,29,.55); border-top-left-radius: 5px; pointer-events: none; }
 .rz:focus-visible { outline: 2px solid #5c7a72; outline-offset: -2px; }
 @media (max-width: 640px) {
   .dock { flex-direction: column; align-items: flex-end; }

@@ -7,7 +7,7 @@ export const PANEL_SIZE_KEY = "dn_ask_panel_size";
 export const PANEL_MIN_W = 320;
 export const PANEL_MIN_H = 420;
 export const PANEL_DEFAULT_W = 640;
-export const PANEL_DEFAULT_H = 640;
+export const PANEL_DEFAULT_H = 800;
 export const PHONE_MAX_W = 640;
 
 // Room for the launcher and the screen edges.
