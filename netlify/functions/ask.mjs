@@ -28,15 +28,18 @@ const MAX_Q = 300;
 const PROTECTED = new Set([
   "percentage_white", "percentage_african_american", "percentage_native_american",
   "percentage_asian", "percentage_native_hawaiian", "percentage_other_race",
-  "percentage_two_races", "percentage_hispanic", "born_in_the_united_states",
-  "speaks_english_less_than_very_well", "speaks_english_less_than_very_well_percent",
+  "percentage_two_races", "percentage_hispanic",
   "percentage_male", "percentage_female", "enrollment_male", "enrollment_female",
   "enrollment_sex_unknown", "enrollment_male_pct", "enrollment_female_pct",
-  "enrollment_sex_unknown_pct", "percentage_under_18", "pct_under_18", "median_age",
+  "enrollment_sex_unknown_pct",
   "demographics",
 ]);
 // Pattern backstop for protected-looking keys that aren't in the list above.
-const PROTECTED_KEY = /^(median_age|age_|pct_age|percentage_age|percent_age|percentage_(under|over)_|pct_(under|over)_|percent_(under|over)_|percentage_(married|single|foreign|female|male)|married_|single_parent|households_with_(children|kids)|family_households|nonfamily|foreign_born|race_|ethnicity)/;
+// Median age, the under-18 share, English and US-born shares are shown on the
+// Demographics card, so those exact keys are not stripped. Race, ethnicity,
+// sex and religion still are. fluent_english_percentage and born_in_usa_percentage
+// are not in this pattern; they pass through when dn-data returns them.
+const PROTECTED_KEY = /^(?!percentage_under_18$|pct_under_18$|median_age$|fluent_english_percentage$|born_in_usa_percentage$|born_in_the_united_states$|speaks_english_less_than_very_well$|speaks_english_less_than_very_well_percent$)(median_age|age_|pct_age|percentage_age|percent_age|percentage_(under|over)_|pct_(under|over)_|percent_(under|over)_|percentage_(married|single|foreign|female|male)|married_|single_parent|households_with_(children|kids)|family_households|nonfamily|foreign_born|race_|ethnicity)/;
 const scrub = (v) => {
   if (Array.isArray(v)) return v.map(scrub);
   if (v && typeof v === "object") {
@@ -189,8 +192,8 @@ const NEUTRAL = [
   [new RegExp("\\bwhen was (this|the|that) (house|home|property|building|place) (built|constructed)\\b|\\b(ages?|age) of (the |this |these |those |a |an )?(" + HOME_NOUN + ")\\b|\\b(" + HOME_NOUN + ") ages?\\b|\\bhow old (are|is) (the |this |these |those |that )?(" + HOME_NOUN + ")\\b|\\bhow old (are|is) (it|they) (inside|really)\\b", "g"), " homeage "],
   [/\bhow old (is|are) (this|the|that) (neighbou?rhood|area|city|town|place|community|district)\b|\bage of (this|the) (neighbou?rhood|area|city|town)\b|\bhow long has (this|the|it) (neighbou?rhood|area|city|town)? ?been (here|around)\b/g, " history "],
 ];
-// Resident-age figures (median age, share under 18). The compliant data
-// doesn't return them, so these get the plain "not in this dataset" card.
+// Resident age and the share under 18. These route to the Demographics
+// briefing, which shows the census fields dn-data returns.
 const AGE_Q = /\b(average|avg|median|mean|typical|overall)\s+ages?( of (the |all |local )?(residents?|people|homeowners?|owners?|buyers?|renters?|households?|neighbou?rs?|locals?|population|citizens|folks))?\b|\bages? (of|for) (the |all )?(residents?|people|homeowners?|owners?|buyers?|renters?|households?|neighbou?rs?|locals?|population|citizens|folks)\b|\bage (distribution|breakdown|groups?|range|demographics?|makeup|mix|profile|statistics|stats)\b|\bhow old (are|is) (the |all the |most |most of the )?(residents?|people|folks|everyone|everybody|neighbou?rs?|owners?|homeowners?|buyers?|population|community|locals?|households?|citizens)\b|\bunder 18\b|\bunder eighteen\b|\bminors\b|\b(percent|percentage|share|number|proportion|how many|how much) (of )?(the )?(kids|children|minors|youth|teens|teenagers)\b|\bhow many (kids|children|minors|teens|teenagers) (live|are|there)\b|\bages?\b|\baged\b/;
 const AGE_Q_G = new RegExp(AGE_Q.source, "g");
 // Protected classes (race, ethnicity, religion, national origin, sex,
@@ -214,7 +217,6 @@ const COMPARE = /\bcompar(e|es|ed|ing|ison|isons)\b|\bside by side\b|\bversus\b|
 // Things the data doesn't hold. Each is stripped from the question (so its
 // words can't be mistaken for a topic) and named in the "not covered" card.
 const OOS = [
-  ["residents' ages (such as median age or the share under 18)", null], // filled by the AGE_Q check
   ["property taxes", /\b(property |real estate |home |house |sales |income |local |school )?tax(es|ation)?\b|\btax rates?\b|\bmill(age)? rates?\b|\bassessed (value|valuation)s?\b/],
   ["HOA fees", /\bhoas?\b|\bhomeowners? associations?\b|\bassociation fees?\b|\bcondo fees?\b|\bmaintenance fees?\b|\bmello roos\b|\bcc ?and ?rs\b/],
   ["mortgage and interest rates", /\bmortgages?\b|\binterest rates?\b|\bloans?\b|\bdown payments?\b|\bclosing costs?\b|\bfinancing\b|\bpre ?approv\w*\b|\brefinanc\w*\b|\bapr\b|\blenders?\b/],
@@ -237,7 +239,6 @@ const OOS = [
   ["other kinds of places (libraries, banks, fire stations, theaters and so on)", /\blibrar(y|ies)\b|\bmuseums?\b|\btheat(er|re)s?\b|\bcinemas?\b|\bmovies?\b|\bbanks?\b|\batms?\b|\bgas stations?\b|\bpost offices?\b|\bhardware stores?\b|\bbookstores?\b|\bsalons?\b|\bbarbers?\b|\bdentists?\b|\bdoctors? offices?\b|\bfire (station|department|dept)s?\b|\bpolice stations?\b|\bemergency (services|response)\b|\buniversit(y|ies)\b|\bcolleges? (nearby|near|close)\b|\bcommunity centers?\b|\bgolf\b|\bbeach(es)?\b|\bocean\b|\bmountains?\b|\bski(ing)?\b|\bfarmers? markets?\b|\bflea markets?\b|\bchurch schools?\b/],
 ];
 const OOS_G = OOS.map(([label, re]) => [label, re && new RegExp(re.source, "g")]);
-const AGE_LABEL = OOS[0][0];
 
 const TOPICS = [
   { id: "commute", re: /\bcommut\w*|\bdrive time\b|\bdriving (time|distance)\b|\btraffic\b|\btransit\b|\bpublic transportation\b|\btransportation\b|\bbus(es)?\b|\btrains?\b|\bsubway\b|\bmetro\b|\blight rail\b|\bbart\b|\bfreeways?\b|\bhighways?\b|\bget to work\b|\bto downtown\b|\bdowntown\b|\bairport\b|\bhow long (does it take )?to (get|drive|walk|reach|go)\b|\bwalk to (work|downtown)\b|\bbikes?\b|\bbiking\b|\brush hour\b|\bcar (dependent|needed)\b|\bdrive to\b|\buber\b|\blyft\b/ },
@@ -277,8 +278,7 @@ function analyze(raw) {
   if (HELP_Q.test(t)) return { kind: "help", t };
   const labels = [];
   t = noAge;
-  if (ageHit) labels.push(AGE_LABEL);
-  for (const [label, re] of OOS_G.slice(1)) {
+  for (const [label, re] of OOS_G) {
     if (!re) continue;
     const next = t.replace(re, " ");
     if (next !== t) { labels.push(label); t = next; }
@@ -294,6 +294,8 @@ function analyze(raw) {
   if (ids.includes("compare") && ids.includes("similar")) ids = ids.filter((x) => x !== "similar");
   // A lone "people" hit from the word "residents" never beats a real topic.
   if (!ids.length && !labels.length && SUMMARY_Q.test(t)) ids = ["summary"];
+  // Median age and the under-18 share are the Demographics briefing, not a gap.
+  if (ageHit && !ids.includes("demographics")) ids.unshift("demographics");
   if (!ids.length) return { kind: "none", topics: [], labels, t };
   return { kind: "topics", topics: ids.slice(0, 3), labels, t };
 }
@@ -302,8 +304,9 @@ function analyze(raw) {
 // Every briefing has a FIXED set of facts in a FIXED order, whatever the
 // address. A missing value reads "Not available" instead of dropping the row,
 // so a buyer who taps the same chip on two homes gets two cards that line up
-// field for field. Order of the briefings themselves follows the Dream
-// Neighborhood widget's tabs (see BRIEFING_ORDER in the embed).
+// field for field. Demographics is the exception: a census field dn-data has
+// not returned yet is left off the card. Order of the briefings themselves
+// follows the Dream Neighborhood widget's tabs (see BRIEFING_ORDER in the embed).
 const NA = "Not available";
 const has = (v) => v != null && v !== "" && !Number.isNaN(v);
 const val = (v, fmt) => (has(v) ? fmt(v) : NA);
@@ -444,19 +447,37 @@ function marketAnswer(nb) {
   };
 }
 
-// The widget's Population & Age screen, limited to what fair-housing-compliant data returns.
+// The widget's Population & Age screen. Rows appear only when dn-data returned them.
+function firstPresent(...vals) {
+  for (const v of vals) if (has(v)) return v;
+  return null;
+}
+function englishShare(c) {
+  if (!c) return null;
+  if (has(c.fluent_english_percentage)) return Number(c.fluent_english_percentage);
+  if (has(c.speaks_english_less_than_very_well_percent)) return 100 - Number(c.speaks_english_less_than_very_well_percent);
+  if (has(c.speaks_english_less_than_very_well)) return 100 - Number(c.speaks_english_less_than_very_well);
+  return null;
+}
 function demographicsAnswer(nb, hist) {
   const c = nb?.census, pl = hist?.place;
   const perSqMi = has(c?.population_density_per_sq_km) ? c.population_density_per_sq_km * 2.589988 : null;
+  const one = (v) => Number(v).toFixed(1);
+  const onePct = (v) => `${Number(v).toFixed(1)}%`;
+  const rows = [
+    ["Neighborhood population", c?.total_population, (v) => Number(v).toLocaleString("en-US")],
+    ["Median age", c?.median_age, one],
+    ["Under 18", firstPresent(c?.percentage_under_18, c?.pct_under_18), onePct],
+    ["Speak English", englishShare(c), onePct],
+    ["Born in USA", firstPresent(c?.born_in_the_united_states, c?.born_in_usa_percentage), onePct],
+    ["Population density", perSqMi, (v) => `${Math.round(v).toLocaleString("en-US")} per sq mi`],
+    ["Homes in the neighborhood", c?.total_number_of_homes, (v) => Number(v).toLocaleString("en-US")],
+    ["City or town population", pl?.population, (v) => `${Number(v).toLocaleString("en-US")}${pl.population_year ? ` (${pl.population_year})` : ""}`],
+  ];
   return {
     tool: "get_census", title: "Demographics",
-    text: "Population and housing counts for the census tract around this home. Age, gender, ancestry and language breakdowns aren't included: this data is fair housing compliant and has no breakdowns by who lives in an area.",
-    facts: [
-      { label: "Neighborhood population", value: val(c?.total_population, (v) => Number(v).toLocaleString("en-US")) },
-      { label: "Population density", value: val(perSqMi, (v) => `${Math.round(v).toLocaleString("en-US")} per sq mi`) },
-      { label: "Homes in the neighborhood", value: val(c?.total_number_of_homes, (v) => Number(v).toLocaleString("en-US")) },
-      { label: pl?.name ? `City or town population (${pl.name})` : "City or town population", value: val(pl?.population, (v) => `${Number(v).toLocaleString("en-US")}${pl.population_year ? ` (${pl.population_year})` : ""}`) },
-    ],
+    text: "Population, age, and housing figures for the census tract around this home.",
+    facts: rows.filter(([, v]) => has(v)).map(([label, v, fmt]) => ({ label, value: fmt(v) })),
     source: [c ? `U.S. Census Bureau ACS 5-year estimates (${c.vintage}), census tract.` : null, pl ? "Place population from the city profile (Wikipedia and Census), via Dream Neighborhood Data." : null].filter(Boolean).join(" "),
   };
 }
