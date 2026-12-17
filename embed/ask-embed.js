@@ -186,17 +186,16 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // demographic, and nothing the Ask function redirected for Fair Housing.
   const COOKIE = "dn_ask_topics";
   const COOKIE_MAX = 1000; // bytes, encoded
-  // Chip priority follows the Dream Neighborhood widget's own tab strip:
-  // Map and Summary, Demographics (Education & Employment, Crime, City
-  // Information), Schools, Housing & Market Trends, Commutes, Walk & Bike,
-  // What's Nearby. Widget screens with no Dream Neighborhood Data behind them
-  // (Population & Age, Politics, Commutes, Walk & Bike) have no chip. Topics
-  // the widget doesn't have (hazard risk, similar, compare) come after it.
-  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar"];
-  const CHIPS_SHOWN = 6; // the rest sit behind "More"
+  // Same chips, in the same order, as the on-page Ask card (commit 0cd91ca).
+  // Summary first, then the rest, with Similar neighborhoods last. This order
+  // never changes: not by what was asked, the last click, the address, or mode.
+  const TOPIC_IDS = ["summary", "demographics", "people", "safety", "history", "schools", "market", "amenities", "walkbike", "risk", "similar"];
+  const TOPIC_ORDER = TOPIC_IDS.filter((k) => k !== "summary");
   // Same keyword categories as /api/ask, used only when the server doesn't say.
   const TOPIC_RE = {
     summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
+    demographics: /population|how many people|people live|density|crowded/i,
+    walkbike: /walk|bike|biking|bicycl|cycl|on foot/i,
     people: /income|earn|educat|degree|college|employ|jobs?\b/i,
     schools: /school|elementary|kindergarten|education|teacher|district/i,
     safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
@@ -549,29 +548,19 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // buyer gets the same standard set of facts for every home they look at.
   const CHIP = {
     summary: ["Summary", "Give me a summary of this neighborhood."],
+    demographics: ["Demographics", "How many people live here?"],
     people: ["Education & employment", "What are education and jobs like here?"],
     safety: ["Crime", "What's crime like here?"],
     history: ["City information", "Tell me about this city."],
     schools: ["Schools", "What are the schools like?"],
     market: ["Housing & market", "What's the housing market like?"],
     amenities: ["What's nearby", "What's nearby?"],
+    walkbike: ["Walk & bike", "How easy is it to walk or bike to everyday places?"],
     risk: ["Flood & fire risk", "What's the flood and fire risk?"],
     similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
   };
-  let showAll = false;
-  // Chip order is worked out once (most-asked topics first), so chips never rearrange
-  // themselves while the buyer is using the box. Summary lives in the fixed first slot.
-  let topicOrder = null;
-  function computeOrder() {
-    const { t } = readTopics();
-    const rank = (k) => TOPIC_IDS.indexOf(k);
-    const rest = TOPIC_IDS.filter((k) => k !== "summary");
-    const asked = Object.keys(t).filter((k) => k !== "summary").sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
-    return asked.concat(rest.filter((k) => !asked.includes(k)));
-  }
   function chipOrder() {
-    if (!topicOrder) topicOrder = computeOrder();
-    return { order: topicOrder };
+    return { order: TOPIC_ORDER };
   }
 
   // Settings is a chip like the others: tap it to open Preferences under the bar (where answers
@@ -620,7 +609,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (!SHOW_ASK || !FLAG_CONTROLS || !ready) { chips.hidden = true; closePopQuiet(); return; }
     const showTopics = chipsOn();
     const { order } = chipOrder();
-    const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
+    const shown = showTopics ? order : [];
     const showCompare = !!address2;
     const visible = (showCompare ? ["compare"] : []).concat(["summary"], shown);
     // The chip for the answer on screen reads "Clear"; a typed question (or a chip not on
@@ -636,14 +625,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     for (const id of shown) {
       const [label, q] = CHIP[id];
       chips.appendChild(toggleChip(id, label, q, activeKey === id, busy, () => ask(q, id)));
-    }
-    if (showTopics && order.length > CHIPS_SHOWN - 1) {
-      const more = h("button", "clear", showAll ? "fewer" : "more");
-      more.type = "button";
-      more.setAttribute("data-more", "");
-      more.setAttribute("aria-expanded", String(showAll));
-      more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
-      chips.appendChild(more);
     }
     if (hasGear && pop) chips.appendChild(settingsChip());
     chips.hidden = false;
@@ -663,7 +644,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     root.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && settingsOpen) { setPop(false); const g = chips.querySelector('[data-chip="settings"]'); if (g) g.focus(); }
     });
-    forgetBtn.addEventListener("click", () => { clearTopics(); topicOrder = null; renderChips(); });
+    forgetBtn.addEventListener("click", () => { clearTopics(); renderChips(); });
   }
 
   // ---------- address: manual override first, else the DN detector, else the buyer types it ----------
