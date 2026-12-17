@@ -2,8 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
 import PropertyCard from "../../components/PropertyCard.astro";
-import AskNeighborhood from "../../components/AskNeighborhood.astro";
-import TalkToYourAI from "../../components/TalkToYourAI.astro";
+import AskEmbed from "../../components/AskEmbed.astro";
 import {
   properties,
   agents,
@@ -115,12 +114,7 @@ const facts = [
         {/* Listings with the floating launcher use only that pop-up. The rest keep the inline card. */}
         {!askPopup && (
           <div class="mt-10" id="ask-dream-neighborhood">
-            <AskNeighborhood
-              listing={p.slug}
-              heading="Ask about this neighborhood"
-              subheading=""
-            />
-            <TalkToYourAI address={fullAddress(p)} />
+            <AskEmbed address={fullAddress(p)} />
           </div>
         )}
       </div>

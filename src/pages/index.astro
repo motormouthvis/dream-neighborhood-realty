@@ -2,9 +2,8 @@
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
 import PropertyCard from "../components/PropertyCard.astro";
-import AskNeighborhood from "../components/AskNeighborhood.astro";
-import TalkToYourAI from "../components/TalkToYourAI.astro";
-import { properties } from "../data/properties.js";
+import AskEmbed from "../components/AskEmbed.astro";
+import { properties, fullAddress } from "../data/properties.js";
 import { stats, propertyTypes, testimonials, articles, site } from "../data/site.js";
 
 const featured = properties.filter((p) => p.featured).slice(0, 3);
@@ -81,8 +80,7 @@ const latest = properties.slice(0, 6);
   <!-- ASK DREAM NEIGHBORHOOD -->
   <section class="border-y border-ink/8 bg-cream" id="ask">
     <div class="container-page py-12 sm:py-16">
-      <AskNeighborhood heading="Ask about any neighborhood" subheading="Pick a home, tap a topic, or ask a question in your own words." />
-      <TalkToYourAI />
+      <AskEmbed address={fullAddress(properties.find((p) => p.slug === "2436-lake-view-ave") || properties[0])} />
     </div>
   </section>
 
