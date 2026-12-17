@@ -12,13 +12,16 @@ export const GROK_PROMPT_PREFIX =
   "Use the Dream Neighborhood connector at " + DN_MCP_URL + ". " +
   "Then ask the user what it can tell them about ";
 
-export function buildGrokPrompt(address) {
-  return GROK_PROMPT_PREFIX + String(address || "").trim() + ".";
+export function buildGrokPrompt(address, extra) {
+  const base = GROK_PROMPT_PREFIX + String(address || "").trim() + ".";
+  const more = String(extra || "").trim();
+  return more ? base + " " + more : base;
 }
 
 // Empty when there is no address, so the button is not a prompt-less link.
-export function grokHref(address) {
+// `extra` is a starter question appended after the frozen sentence.
+export function grokHref(address, extra) {
   const a = String(address || "").trim();
   if (!a) return "";
-  return "https://grok.com/?q=" + encodeURIComponent(buildGrokPrompt(a));
+  return "https://grok.com/?q=" + encodeURIComponent(buildGrokPrompt(a, extra));
 }

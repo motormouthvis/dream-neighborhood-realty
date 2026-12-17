@@ -18,6 +18,10 @@
 // data-mode on the script tag wins: "popup" or "inline" ("pop-up" is popup).
 // data-show="ask", "talk", or "ask,talk" (default both) on the script tag or
 // the container. The script tag wins. Unknown values show both.
+// The launcher reads "Ask about the neighborhood" ("Ask" on a narrow phone),
+// in every mode. A speech bubble names the street and can be dismissed for
+// the session. On a desktop the panel opens at 640×640, can be resized from
+// the top and left, and remembers that size.
 // data-address="123 Main St, City, ST 12345" overrides auto-detect.
 //
 // Optional settings, set on the script tag or the container (all default to
@@ -38,8 +42,25 @@
 // Questions go to /api/ask on the script's own origin; the API key never
 // leaves the server.
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
-import { grokHref } from "./grok-prompt.js";
+import { buildGrokPrompt, grokHref } from "./grok-prompt.js";
 import { resolveMode, resolveShow } from "./mode.js";
+import { properties, fullAddress } from "../src/data/properties.js";
+
+const LISTING_ADDRESSES = properties.map((p) => fullAddress(p));
+const AI_NAMES = ["Grok", "ChatGPT", "Claude", "Gemini"];
+const AI_MARK = { Grok: "Gr", ChatGPT: "GPT", Claude: "Cl", Gemini: "Ge" };
+const STARTERS = ["Is this a good area for kids?", "What's the commute like?", "How safe is it at night?", "What's nearby to walk to?"];
+// ChatGPT (?q=) and Claude (claude.ai/new?q=) put the prompt in the composer.
+// Checked against reports that retested those URLs in November 2026.
+// Gemini ignores ?q= and ?prompt_text=, so that tile copies the prompt instead.
+const AI_PREFILL = {
+  ChatGPT: (prompt) => "https://chatgpt.com/?q=" + encodeURIComponent(prompt),
+  Claude: (prompt) => "https://claude.ai/new?q=" + encodeURIComponent(prompt),
+};
+import { bubbleText, resolveTooltip, LAUNCHER_LABEL, LAUNCHER_LABEL_SHORT, BUBBLE_DISMISS_KEY } from "./bubble.js";
+import {
+  PANEL_SIZE_KEY, PANEL_DEFAULT_W, PANEL_DEFAULT_H, isPhone, clampSize, expandedSize, parseStored, serializeSize,
+} from "./panel-size.js";
 
 (function () {
   "use strict";
@@ -152,21 +173,96 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .grok { display: flex; align-items: center; justify-content: center; margin-top: 12px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #3b5550; background: #fff; color: #3b5550; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .grok:hover { background: #f6f2e9; }
 .grok:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.launcher { pointer-events: auto; position: fixed; z-index: 3; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #3b5550; color: #fff; font: 600 15px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(20,32,29,.75); }
+.dock { pointer-events: auto; position: fixed; z-index: 4; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 10px; max-width: calc(100vw - 24px); }
+.bubble { position: relative; max-width: 240px; margin: 0; background: #fff; color: #14201d; border-radius: 16px 16px 4px 16px; padding: 10px 28px 10px 12px; box-shadow: 0 12px 28px -14px rgba(20,32,29,.7); border: 1px solid rgba(20,32,29,.08); font: 500 13px/1.35 "Urbanist", ui-sans-serif, system-ui, sans-serif; }
+.bubble p { margin: 0; }
+.bubble-x { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border: 0; border-radius: 999px; background: transparent; color: #6b7a72; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; }
+.bubble-x:hover { color: #14201d; }
+.bubble-x:focus-visible { outline: 2px solid #5c7a72; outline-offset: 2px; }
+.launcher { pointer-events: auto; position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #3b5550; color: #fff; font: 600 15px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(20,32,29,.75); }
 .launcher:hover { background: #2a3e3a; }
 .launcher:focus-visible { outline: 2px solid #14201d; outline-offset: 3px; }
 .launcher svg { display: block; }
+.launcher .lab-short { display: none; }
 .scrim { pointer-events: auto; position: fixed; inset: 0; z-index: 1; background: rgba(20,32,29,.38); }
-.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(440px, calc(100vw - 32px)); max-height: min(740px, calc(100dvh - 96px - env(safe-area-inset-bottom))); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 24px; outline: none; }
-.dialog .card { margin: 0; }
-.xclose { flex: none; margin-left: auto; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; font-size: 22px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
-.xclose:hover { border-color: #3b5550; color: #3b5550; }
-.xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-@media (max-width: 520px) {
-  .dialog { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); max-height: calc(100dvh - 92px - env(safe-area-inset-bottom)); }
+.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(640px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 96px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; border-radius: 24px; outline: none; background: #fff; }
+.dialog .card { margin: 0; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 0; box-shadow: none; border-radius: 0 0 24px 24px; background: transparent; }
+.popbar { pointer-events: auto; display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 10px 0; position: relative; z-index: 6; }
+.dialog .head { flex-wrap: nowrap; }
+.dialog h2 { overflow-wrap: anywhere; }
+.head-actions { display: flex; flex: none; align-items: center; gap: 8px; position: relative; z-index: 5; }
+.expand, .xclose { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; padding: 0; cursor: pointer; display: inline-grid; place-items: center; box-shadow: 0 1px 2px rgba(20,32,29,.08); }
+.xclose { font-size: 22px; line-height: 1; }
+.expand:hover, .xclose:hover { border-color: #3b5550; color: #3b5550; }
+.expand:focus-visible, .xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.rz { position: absolute; z-index: 3; touch-action: none; background: transparent; }
+.rz-top { top: 0; left: 18px; right: 0; height: 8px; cursor: ns-resize; }
+.rz-left { top: 18px; left: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.rz-corner { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; border-top-left-radius: 24px; background: linear-gradient(135deg, transparent 46%, rgba(20,32,29,.45) 46%, rgba(20,32,29,.45) 58%, transparent 58%); }
+.rz:focus-visible { outline: 2px solid #5c7a72; outline-offset: -2px; }
+@media (max-width: 640px) {
+  .dock { flex-direction: column; align-items: flex-end; }
+  .launcher .lab-long { display: none; }
+  .launcher .lab-short { display: inline; }
+  .dialog { inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; right: 0 !important; bottom: 0 !important; border-radius: 0; }
+  .rz, .expand { display: none !important; }
 }
+.dnbox { background: #fbf9f4; border: 1px solid #e3dccd; border-radius: 24px; padding: 22px 22px 18px; }
+.dialog .dnbox { border: 0; background: transparent; padding-top: 4px; }
+.dn-title { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 24px; margin: 0 0 14px; line-height: 1.2; color: #14201d; }
+.dn-tabs { display: flex; gap: 6px; background: #f6f2e9; border-radius: 999px; padding: 4px; margin: 0 0 14px; }
+.dn-tab { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 9px 12px; font: 600 14px/1.2 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #6b7a72; cursor: pointer; }
+.dn-tab[aria-selected=true] { background: #3b5550; color: #fff; }
+.dn-addr { position: relative; display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.dn-addr input { flex: 1; min-width: 0; border: 1px solid #e3dccd; background: #fff; border-radius: 12px; padding: 11px 12px; font: 15px/1.3 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; }
+.dn-addr input:focus { outline: 2px solid #3b5550; outline-offset: 0; border-color: #3b5550; }
+.dn-btn { border: 1px solid #3b5550; background: #fff; color: #3b5550; border-radius: 999px; padding: 9px 14px; font: 600 13px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.dn-btn:hover, .dn-btn[aria-pressed=true] { background: #3b5550; color: #fff; }
+.dn-btn:focus-visible, .dn-tab:focus-visible, .dn-chip:focus-visible, .dn-tile:focus-visible, .dn-x:focus-visible { outline: 2px solid #5c7a72; outline-offset: 2px; }
+.dn-x { border: 0; background: transparent; color: #6b7a72; font-size: 20px; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; }
+.dn-x:hover { background: #f6f2e9; color: #14201d; }
+.dn-vs { font-size: 12px; color: #6b7a72; margin: 2px 0 4px 4px; }
+.dn-ac { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid #e3dccd; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,32,29,.12); z-index: 20; list-style: none; margin-left: 0; padding: 4px; max-height: 240px; overflow: auto; }
+.dn-ac li { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.dn-ac li.act, .dn-ac li:hover { background: #f6f2e9; }
+.dn-ac li.empty { color: #6b7a72; cursor: default; }
+.dn-pane { margin-top: 4px; }
+.dn-q { display: flex; align-items: center; background: #fff; border: 1px solid #e3dccd; border-radius: 999px; padding: 4px 4px 4px 16px; }
+.dn-q input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 15px/1.3 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; padding: 8px 0; }
+.dn-q input::placeholder { color: #6b7a72; opacity: 1; }
+.dn-q:focus-within { border-color: #3b5550; }
+.dn-send { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #3b5550; color: #fff; cursor: pointer; display: grid; place-items: center; }
+.dn-send:disabled { opacity: .5; cursor: default; }
+.dn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dn-chip { border: 1px solid #e3dccd; background: #fff; border-radius: 999px; padding: 7px 13px; font: 13.5px/1.2 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; cursor: pointer; }
+.dn-chip:hover, .dn-chip.on { background: #3b5550; border-color: #3b5550; color: #fff; }
+.dn-chip.dn-set { color: #3b5550; border-style: dashed; }
+.dn-chip.dn-set.on, .dn-chip.dn-set:hover { color: #fff; }
+.dn-settings { margin-top: 14px; background: #fff; border: 1px solid #e3dccd; border-radius: 18px; padding: 14px 16px; }
+.dn-settings h4 { margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+.dn-srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #f6f2e9; flex-wrap: wrap; }
+.dn-srow .lab { font-size: 13.5px; color: #38463f; }
+.dn-seg { display: inline-flex; background: #f6f2e9; border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.dn-seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 11px; font: 600 12.5px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #6b7a72; cursor: pointer; }
+.dn-seg button[aria-pressed=true] { background: #3b5550; color: #fff; }
+.dn-saved, .dn-hint { font-size: 12.5px; color: #6b7a72; margin-top: 8px; }
+.dn-tlead { font-size: 14px; color: #38463f; margin: 2px 2px 10px; }
+.dn-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid #e3dccd; background: #fff; border-radius: 16px; padding: 14px 6px 10px; cursor: pointer; font: 600 13.5px/1.2 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; }
+.dn-tile:hover { border-color: #3b5550; }
+.dn-tile .mk { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font: 700 14px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; letter-spacing: -.02em; color: #fff; background: #38463f; }
+.dn-tile[data-ai=ChatGPT] .mk { background: #5c7a72; } .dn-tile[data-ai=Claude] .mk { background: #a2653b; } .dn-tile[data-ai=Gemini] .mk { background: #4f6a8a; } .dn-tile[data-ai=Grok] .mk { background: #14201d; }
+.dn-tile.def { border: 2px solid #3b5550; background: #f3f6f1; padding: 13px 5px 9px; }
+.dn-tile .dtag { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: #3b5550; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; display: none; white-space: nowrap; }
+.dn-tile.def .dtag { display: block; }
+.dn-starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.dn-starters .lbl { width: 100%; font-size: 12px; color: #6b7a72; text-transform: uppercase; letter-spacing: .07em; }
+.dn-talknote { margin-top: 12px; font-size: 13.5px; color: #38463f; background: #fff; border: 1px dashed #e3dccd; border-radius: 12px; padding: 10px 12px; }
+.answers { margin-top: 14px; border: 1px solid #e3dccd; border-radius: 18px; background: #fff; }
+@media (max-width: 600px) { .dn-addr { flex-wrap: wrap; } .dn-addr input { flex: 1 1 100%; } }
+@media (max-width: 480px) { .dn-tiles { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .pending i, .dialog, .scrim, .launcher { animation: none; transition: none; } }
-@media print { .launcher, .scrim, .dialog { display: none !important; } }
+@media print { .launcher, .scrim, .dialog, .dock { display: none !important; } }
 `;
 
   const ICON_SEND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -186,17 +282,16 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // demographic, and nothing the Ask function redirected for Fair Housing.
   const COOKIE = "dn_ask_topics";
   const COOKIE_MAX = 1000; // bytes, encoded
-  // Chip priority follows the Dream Neighborhood widget's own tab strip:
-  // Map and Summary, Demographics (Education & Employment, Crime, City
-  // Information), Schools, Housing & Market Trends, Commutes, Walk & Bike,
-  // What's Nearby. Widget screens with no Dream Neighborhood Data behind them
-  // (Population & Age, Politics, Commutes, Walk & Bike) have no chip. Topics
-  // the widget doesn't have (hazard risk, similar, compare) come after it.
-  const TOPIC_IDS = ["summary", "people", "safety", "history", "schools", "market", "amenities", "risk", "similar"];
-  const CHIPS_SHOWN = 6; // the rest sit behind "More"
+  // Same chips, in the same order, as the on-page Ask card (commit 0cd91ca).
+  // Summary first, then the rest, with Similar neighborhoods last. This order
+  // never changes: not by what was asked, the last click, the address, or mode.
+  const TOPIC_IDS = ["summary", "demographics", "people", "safety", "history", "schools", "market", "amenities", "walkbike", "risk", "similar"];
+  const TOPIC_ORDER = TOPIC_IDS.filter((k) => k !== "summary");
   // Same keyword categories as /api/ask, used only when the server doesn't say.
   const TOPIC_RE = {
     summary: /\bsummar(y|ies|ize|ise)\b|\boverview\b|snapshot|at a glance|big picture/i,
+    demographics: /population|how many people|people live|density|crowded/i,
+    walkbike: /walk|bike|biking|bicycl|cycl|on foot/i,
     people: /income|earn|educat|degree|college|employ|jobs?\b/i,
     schools: /school|elementary|kindergarten|education|teacher|district/i,
     safety: /crime|safe|safety|danger|violent|theft|burglar|police/i,
@@ -354,78 +449,82 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const wrap = h("div", "dn");
   root.append(style, wrap);
 
-  const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
-  const popHtml = hasGear
-    ? '<div class="pop" id="dn-prefs" data-pop hidden role="region" aria-label="Preferences"><p class="poph">Preferences</p>' +
-      '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
-    : "";
-
-  const closeHtml = popup
-    ? '<button type="button" class="xclose" data-close aria-label="Close">&times;</button>'
-    : "";
+  const ICON_EXPAND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>';
+  const both = SHOW_ASK && SHOW_TALK;
+  const tilesHtml = AI_NAMES.map((n) =>
+    '<button type="button" class="dn-tile" role="radio" data-ai="' + n + '" aria-checked="false"><span class="dtag">Default</span><span class="mk">' + AI_MARK[n] + '</span>' + n + '</button>'
+  ).join("");
+  const startersHtml = STARTERS.map((s) => '<button type="button" class="dn-chip dn-start">' + s.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</button>').join("");
   const cardHtml =
-    '<section class="card" aria-labelledby="t">' +
-    '<div class="head"><div class="hl">' +
-    '<span class="eyebrow">' + ICON_SPARK + ' Dream Neighborhood Data</span>' +
-    '<h2 id="t">Ask about this home or neighborhood</h2>' +
-    '<div class="addrline"><p class="addr" data-addr>' + (FLAG_AUTO || manual ? "Looking for the address on this page…" : "Enter the home\'s address to get started.") + '</p>' +
-    '<button type="button" class="link" data-change hidden>change</button></div>' +
-    '<button type="button" class="plus" data-cmp-add hidden title="Compare with another address">+ Compare with another home</button>' +
-    '<form class="cmpform" data-cmp-form hidden><label for="q2" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Second address</label>' +
-    '<input id="q2" type="text" data-cmp-input maxlength="200" autocomplete="off" placeholder="Address to compare with…" />' +
-    '<button class="send" type="submit" aria-label="Add address to compare" title="Add">' + ICON_SEND + '</button>' +
-    '<button type="button" class="xb" data-cmp-cancel aria-label="Cancel" title="Cancel">&times;</button></form>' +
-    '<div data-addr2 hidden style="margin-top:8px"><div class="addrline"><p class="addr" style="margin:0">Comparing with <b data-addr2-text></b></p>' +
-    '<button type="button" class="xb" data-cmp-remove aria-label="Remove second address" title="Remove second address">&times;</button></div>' +
-    '</div>' +
-    '</div>' + closeHtml + '</div>' +
-    '<div class="body">' +
-    '<form data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
-    '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood…" />' +
-    '<button class="send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
-    '<p class="hint" data-hint>Ask anything about this home or neighborhood.</p>' +
-    '<a class="grok" data-grok hidden target="_blank" rel="noopener noreferrer">Talk to Grok</a>' +
-    '<div class="chipwrap"><div class="chips" data-chips hidden></div></div>' + popHtml +
+    '<section class="card dnbox" aria-labelledby="t">' +
+    '<h2 class="dn-title" id="t">Explore any Address or Neighborhood</h2>' +
+    '<div class="dn-addr" data-addr-row><input type="text" data-addr-input aria-label="Address" autocomplete="off" maxlength="200" placeholder="Enter an address or neighborhood">' +
+    '<button type="button" class="dn-btn" data-change>Change</button>' +
+    '<button type="button" class="dn-btn" data-compare aria-pressed="false">Compare</button></div>' +
+    '<div data-cmp-wrap></div>' +
+    (both
+      ? '<div class="dn-tabs" role="tablist" data-tabs>' +
+        '<button type="button" class="dn-tab" role="tab" data-tab="ask" aria-selected="true">Type a Question or Select</button>' +
+        '<button type="button" class="dn-tab" role="tab" data-tab="talk" aria-selected="false">Talk to your AI</button></div>'
+      : '') +
+    '<div class="dn-pane" data-pane="ask"' + (SHOW_ASK ? '' : ' hidden') + '>' +
+    '<form class="dn-q" data-form><label class="sr" for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your question</label>' +
+    '<input id="q" type="text" data-input maxlength="300" autocomplete="off" placeholder="Ask about this home or neighborhood..." />' +
+    '<button class="dn-send" type="submit" aria-label="Send question" title="Send" data-send>' + ICON_SEND + '</button></form>' +
+    '<div class="dn-chips" data-chips></div>' +
+    '<div class="dn-settings" data-settings hidden></div>' +
     '<p class="status" data-status hidden></p>' +
-    '<div class="panel" data-panel hidden><div class="nav">' +
+    '<div class="answers" data-answers hidden><div class="nav">' +
     '<button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">' + ICON_PREV + '</button>' +
     '<span class="count" data-count aria-live="polite"></span>' +
     '<button type="button" data-next aria-label="Newer answer" title="Newer answer">' + ICON_NEXT + '</button></div>' +
     '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
+    '<div class="dn-pane" data-pane="talk"' + (SHOW_ASK ? ' hidden' : '') + '>' +
+    '<div class="dn-tlead">Open this address in your AI</div>' +
+    '<div class="dn-tiles" role="radiogroup" aria-label="AI">' + tilesHtml + '</div>' +
+    '<div class="dn-starters"><span class="lbl">Or start with a question</span>' + startersHtml + '</div>' +
+    '<div class="dn-talknote" data-talk-note hidden></div>' +
+    '<p class="dn-hint">Click an AI to open it and make it your default. Your choice is remembered.</p></div>' +
     '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API.</div>' +
     '</section>';
-  const launcherLabel = SHOW_TALK && !SHOW_ASK ? "Talk" : "Ask";
-  const launcherAria = SHOW_TALK && !SHOW_ASK ? "Talk to Grok about the neighborhood" : "Ask about the neighborhood";
+  const popbar = popup
+    ? '<div class="popbar"><button type="button" class="expand" data-expand aria-label="Expand" aria-pressed="false" title="Expand">' + ICON_EXPAND + '</button>' +
+      '<button type="button" class="xclose" data-close aria-label="Close">&times;</button></div>'
+    : "";
   if (popup) {
     wrap.innerHTML =
-      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="' + launcherAria + '">' +
-      ICON_SPARK + '<span>' + launcherLabel + '</span></button>' +
+      '<div class="dock" data-dock>' +
+      '<div class="bubble" data-bubble id="dn-ask-tip" role="tooltip" hidden><p data-bubble-text></p>' +
+      '<button type="button" class="bubble-x" data-bubble-dismiss aria-label="Dismiss">&times;</button></div>' +
+      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="' + LAUNCHER_LABEL + '">' +
+      ICON_SPARK + '<span class="lab-long" data-label-long>' + LAUNCHER_LABEL + '</span><span class="lab-short" data-label-short>' + LAUNCHER_LABEL_SHORT + '</span></button></div>' +
       '<div class="scrim" data-scrim hidden></div>' +
       '<div class="dialog" id="dn-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="t" tabindex="-1" data-dialog hidden>' +
-      cardHtml + '</div>';
+      '<div class="rz rz-top" data-resize="top" role="separator" aria-orientation="horizontal" aria-label="Resize from the top edge" tabindex="0"></div>' +
+      '<div class="rz rz-left" data-resize="left" role="separator" aria-orientation="vertical" aria-label="Resize from the left edge" tabindex="0"></div>' +
+      '<div class="rz rz-corner" data-resize="corner" role="separator" aria-label="Resize from the top left corner" tabindex="0"></div>' +
+      popbar + cardHtml + '</div>';
   } else {
     wrap.innerHTML = cardHtml;
   }
 
   const $ = (sel) => root.querySelector(sel);
-  const addrEl = $("[data-addr]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]"), hint = $("[data-hint]");
-  const chips = $("[data-chips]"), statusEl = $("[data-status]");
-  const panel = $("[data-panel]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
-  const changeBtn = $("[data-change]"), cmpAdd = $("[data-cmp-add]"), cmpForm = $("[data-cmp-form]"), cmpInput = $("[data-cmp-input]");
-  const cmpCancel = $("[data-cmp-cancel]"), addr2Row = $("[data-addr2]"), addr2Text = $("[data-addr2-text]"), cmpRemove = $("[data-cmp-remove]");
-  const pop = $("[data-pop]"), forgetBtn = $("[data-forget]");
-  const grokEl = $("[data-grok]");
+  const addrInput = $("[data-addr-input]"), addrRow = $("[data-addr-row]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]");
+  const chips = $("[data-chips]"), statusEl = $("[data-status]"), settingsEl = $("[data-settings]");
+  const answersEl = $("[data-answers]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
+  const changeBtn = $("[data-change]"), compareBtn = $("[data-compare]"), cmpWrap = $("[data-cmp-wrap]");
+  const talkNote = $("[data-talk-note]");
   const launcher = popup ? $("[data-launcher]") : null;
   const scrim = popup ? $("[data-scrim]") : null;
   const dialog = popup ? $("[data-dialog]") : null;
   const closeBtn = popup ? $("[data-close]") : null;
-  const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
-  const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
-  input.placeholder = PLACEHOLDER;
-  if (SHOW_TALK && !SHOW_ASK) {
-    const titleEl = root.querySelector("#t");
-    if (titleEl) titleEl.textContent = "Talk about this home";
-  }
+  const dock = popup ? $("[data-dock]") : null;
+  const bubble = popup ? $("[data-bubble]") : null;
+  const bubbleTextEl = popup ? $("[data-bubble-text]") : null;
+  const bubbleDismiss = popup ? $("[data-bubble-dismiss]") : null;
+  const expandBtn = popup ? $("[data-expand]") : null;
+  const tooltipOpt = resolveTooltip(attrIfSet(script, "data-tooltip") !== undefined ? attrIfSet(script, "data-tooltip") : attrIfSet(container, "data-tooltip"));
+  input.placeholder = "Ask about this home or neighborhood...";
 
   let address = "";
   let address2 = "";
@@ -437,39 +536,140 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const entries = []; // [{ el, topic, q }], oldest first
   let current = -1;
 
-  function syncGrok() {
-    if (!grokEl) return;
-    if (!SHOW_TALK) {
-      grokEl.hidden = true;
-      grokEl.removeAttribute("href");
-      return;
-    }
-    const href = grokHref(address);
-    if (!href) {
-      grokEl.hidden = true;
-      grokEl.removeAttribute("href");
-      return;
-    }
-    grokEl.href = href;
-    grokEl.hidden = false;
-  }
+  function syncGrok() { /* Talk tiles open the AI on click; there is no standing Grok link. */ }
   function showLauncher() {
     if (launcher) launcher.hidden = false;
+    syncBubble();
   }
-  // Talk-only hides the question box once an address exists. Until then the
-  // same input is how the buyer types an address. Ask-only never shows Grok.
-  function applyExperience() {
-    const showAskUi = SHOW_ASK || needAddress;
-    form.hidden = !showAskUi;
-    hint.hidden = !showAskUi;
-    if (!SHOW_ASK) {
-      chips.hidden = true;
-      cmpAdd.hidden = true;
-      cmpForm.hidden = true;
-      panel.hidden = true;
-      if (pop) pop.hidden = true;
-      addr2Row.hidden = true;
+  let bubbleHover = false;
+  let bubbleDismissed = false;
+  try { bubbleDismissed = sessionStorage.getItem(BUBBLE_DISMISS_KEY) === "1"; } catch (e) {}
+  function syncBubble() {
+    if (!bubble) return;
+    const text = bubbleText({
+      address,
+      talkOnly: SHOW_TALK && !SHOW_ASK,
+      template: tooltipOpt.template,
+      enabled: tooltipOpt.enabled,
+    });
+    const show = !!text && !dialogOpen && (!bubbleDismissed || bubbleHover);
+    bubbleTextEl.textContent = text;
+    bubble.hidden = !show;
+    if (show) launcher.setAttribute("aria-describedby", "dn-ask-tip");
+    else launcher.removeAttribute("aria-describedby");
+  }
+  if (popup && tooltipOpt.enabled) {
+    dock.addEventListener("mouseenter", () => { bubbleHover = true; syncBubble(); });
+    dock.addEventListener("mouseleave", () => { bubbleHover = false; syncBubble(); });
+    launcher.addEventListener("focus", () => { bubbleHover = true; syncBubble(); });
+    launcher.addEventListener("blur", () => { bubbleHover = false; syncBubble(); });
+    bubbleDismiss.addEventListener("click", (e) => {
+      e.stopPropagation();
+      bubbleDismissed = true;
+      bubbleHover = false;
+      try { sessionStorage.setItem(BUBBLE_DISMISS_KEY, "1"); } catch (err) {}
+      syncBubble();
+    });
+  }
+  let panelState = { userWidth: PANEL_DEFAULT_W, userHeight: PANEL_DEFAULT_H, expanded: false };
+  try {
+    const saved = parseStored(localStorage.getItem(PANEL_SIZE_KEY));
+    if (saved) panelState = saved;
+  } catch (e) {}
+  function writePanelSize() {
+    try { localStorage.setItem(PANEL_SIZE_KEY, serializeSize(panelState)); } catch (e) {}
+  }
+  function applyPanelSize() {
+    if (!dialog) return;
+    const phone = isPhone(window.innerWidth);
+    dialog.classList.toggle("is-phone", phone);
+    root.querySelectorAll("[data-resize]").forEach((el) => { el.tabIndex = phone ? -1 : 0; });
+    if (phone) {
+      dialog.style.width = "";
+      dialog.style.height = "";
+      if (expandBtn) expandBtn.hidden = true;
+      return;
     }
+    if (expandBtn) expandBtn.hidden = false;
+    const box = panelState.expanded
+      ? expandedSize(window.innerWidth, window.innerHeight)
+      : clampSize(panelState.userWidth, panelState.userHeight, window.innerWidth, window.innerHeight);
+    dialog.style.width = box.width + "px";
+    dialog.style.height = box.height + "px";
+    if (expandBtn) {
+      const on = !!panelState.expanded;
+      expandBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      expandBtn.setAttribute("aria-label", on ? "Restore size" : "Expand");
+      expandBtn.title = on ? "Restore size" : "Expand";
+    }
+  }
+  function nudgeSize(dw, dh) {
+    const box = clampSize(panelState.userWidth + dw, panelState.userHeight + dh, window.innerWidth, window.innerHeight);
+    panelState.expanded = false;
+    panelState.userWidth = box.width;
+    panelState.userHeight = box.height;
+    applyPanelSize();
+    writePanelSize();
+  }
+  if (popup) {
+    applyPanelSize();
+    window.addEventListener("resize", applyPanelSize);
+    window.addEventListener("load", applyPanelSize);
+    requestAnimationFrame(() => requestAnimationFrame(applyPanelSize));
+    expandBtn.addEventListener("click", () => {
+      panelState.expanded = !panelState.expanded;
+      applyPanelSize();
+      writePanelSize();
+    });
+    root.querySelectorAll("[data-resize]").forEach((handle) => {
+      handle.addEventListener("pointerdown", (e) => {
+        if (isPhone(window.innerWidth) || e.button > 0) return;
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        const mode = handle.getAttribute("data-resize");
+        const startX = e.clientX, startY = e.clientY;
+        const startW = dialog.offsetWidth, startH = dialog.offsetHeight;
+        function move(ev) {
+          let w = startW, h = startH;
+          if (mode === "left" || mode === "corner") w = startW + (startX - ev.clientX);
+          if (mode === "top" || mode === "corner") h = startH + (startY - ev.clientY);
+          const box = clampSize(w, h, window.innerWidth, window.innerHeight);
+          panelState.expanded = false;
+          panelState.userWidth = box.width;
+          panelState.userHeight = box.height;
+          applyPanelSize();
+        }
+        function up(ev) {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", up);
+          handle.removeEventListener("pointercancel", up);
+          writePanelSize();
+          try { handle.releasePointerCapture(ev.pointerId); } catch (err) {}
+        }
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+        handle.addEventListener("pointercancel", up);
+      });
+      handle.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 48 : 16;
+        if (e.key === "ArrowLeft") { e.preventDefault(); nudgeSize(step, 0); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); nudgeSize(-step, 0); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); nudgeSize(0, step); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); nudgeSize(0, -step); }
+      });
+    });
+  }
+  function applyExperience() {
+    const askPane = $("[data-pane='ask']");
+    const talkPane = $("[data-pane='talk']");
+    if (SHOW_ASK && SHOW_TALK) {
+      const selected = root.querySelector(".dn-tab[aria-selected='true']");
+      showTab(selected ? selected.getAttribute("data-tab") : getTab());
+    } else {
+      if (askPane) askPane.hidden = !SHOW_ASK;
+      if (talkPane) talkPane.hidden = !SHOW_TALK;
+    }
+    if (!SHOW_ASK && chips) chips.hidden = true;
   }
   function lockPage(on) {
     const doc = document.documentElement;
@@ -485,7 +685,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   function focusables(scope) {
     const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(scope.querySelectorAll(sel)).filter((el) => !el.closest("[hidden]"));
+    return Array.from(scope.querySelectorAll(sel)).filter((el) => !el.closest("[hidden]") && el.getClientRects().length > 0);
   }
   function openPopup() {
     if (!popup || dialogOpen) return;
@@ -494,6 +694,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     dialog.hidden = false;
     launcher.setAttribute("aria-expanded", "true");
     lockPage(true);
+    syncBubble();
     dialog.focus();
   }
   function closePopup() {
@@ -503,6 +704,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     dialog.hidden = true;
     launcher.setAttribute("aria-expanded", "false");
     lockPage(false);
+    syncBubble();
     if (!launcher.hidden) launcher.focus();
   }
   if (popup) {
@@ -549,215 +751,289 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   // buyer gets the same standard set of facts for every home they look at.
   const CHIP = {
     summary: ["Summary", "Give me a summary of this neighborhood."],
+    demographics: ["Demographics", "How many people live here?"],
     people: ["Education & employment", "What are education and jobs like here?"],
     safety: ["Crime", "What's crime like here?"],
     history: ["City information", "Tell me about this city."],
     schools: ["Schools", "What are the schools like?"],
     market: ["Housing & market", "What's the housing market like?"],
     amenities: ["What's nearby", "What's nearby?"],
+    walkbike: ["Walk & bike", "How easy is it to walk or bike to everyday places?"],
     risk: ["Flood & fire risk", "What's the flood and fire risk?"],
     similar: ["Similar neighborhoods", "Which neighborhoods are similar to this one?"],
   };
-  let showAll = false;
-  // Chip order is worked out once (most-asked topics first), so chips never rearrange
-  // themselves while the buyer is using the box. Summary lives in the fixed first slot.
-  let topicOrder = null;
-  function computeOrder() {
-    const { t } = readTopics();
-    const rank = (k) => TOPIC_IDS.indexOf(k);
-    const rest = TOPIC_IDS.filter((k) => k !== "summary");
-    const asked = Object.keys(t).filter((k) => k !== "summary").sort((a, b) => t[b] - t[a] || rank(a) - rank(b));
-    return asked.concat(rest.filter((k) => !asked.includes(k)));
-  }
   function chipOrder() {
-    if (!topicOrder) topicOrder = computeOrder();
-    return { order: topicOrder };
+    return { order: TOPIC_ORDER };
   }
 
-  // Settings is a chip like the others: tap it to open Preferences under the bar (where answers
-  // show); while that is open it reads "Clear" in the same slot, and tapping Clear closes it.
   let settingsOpen = false;
-  function settingsChip() {
-    const active = settingsOpen;
-    const c = h("button", "chip tg" + (active ? " act" : ""));
-    c.type = "button";
-    c.setAttribute("data-chip", "settings");
-    c.setAttribute("data-gear", "");
-    c.setAttribute("data-mode", active ? "clear" : "ask");
-    c.setAttribute("aria-expanded", String(active));
-    c.setAttribute("aria-controls", "dn-prefs");
-    const lab = h("span", "cl gl"), clr = h("span", "cx", "Clear");
-    lab.innerHTML = ICON_GEAR + "<span>Settings</span>";
-    (active ? lab : clr).setAttribute("aria-hidden", "true");
-    c.append(lab, clr);
-    c.title = active ? "Close settings" : "Settings";
-    c.setAttribute("aria-label", active ? "Close settings" : "Settings");
-    c.addEventListener("click", () => setPop(!settingsOpen));
-    return c;
+  let skipSelect = false;
+  function readPrefs() {
+    try {
+      const o = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+      return o && typeof o === "object" ? o : {};
+    } catch (e) { return {}; }
   }
-  function closePopQuiet() { settingsOpen = false; if (pop) pop.hidden = true; }
-  // One chip: tap it to ask; while its answer is showing it reads "Clear" in the same slot.
-  function toggleChip(key, label, title, active, disabled, onTap) {
-    const c = h("button", "chip tg" + (active ? " act" : ""));
-    c.type = "button";
-    c.setAttribute("data-chip", key);
-    if (key !== "summary" && key !== "compare") c.setAttribute("data-topic", key);
-    if (key === "summary") c.setAttribute("data-anchor", "");
-    c.setAttribute("data-mode", active ? "clear" : "ask");
-    const lab = h("span", "cl", label), clr = h("span", "cx", "Clear");
-    (active ? lab : clr).setAttribute("aria-hidden", "true");
-    c.append(lab, clr);
-    c.title = active ? "Clear the current answer" : title;
-    c.setAttribute("aria-label", active ? "Clear the current answer" : label);
-    c.disabled = disabled;
-    c.addEventListener("click", () => { if (active) clearAll(); else onTap(); });
-    return c;
+  function writePref(key, value) {
+    try {
+      const o = readPrefs();
+      o.v = 1;
+      o[key] = value;
+      localStorage.setItem(PREFS_KEY, JSON.stringify(o));
+    } catch (e) {}
   }
+  function getAI() { const v = readPrefs().ai; return AI_NAMES.indexOf(v) >= 0 ? v : "Grok"; }
+  function getTab() { return readPrefs().tab === "talk" ? "talk" : "ask"; }
+  function getUnits() { return readPrefs().units === "km" ? "km" : "mi"; }
+  function displayText(s) {
+    const raw = s == null ? "" : String(s);
+    if (getUnits() !== "km") return raw;
+    return raw
+      .replace(/(\d+(?:\.\d+)?)\s*mi\b/g, (_, n) => (Number(n) * 1.60934).toFixed(1) + " km")
+      .replace(/(\d+(?:\.\d+)?)-mile\b/g, (_, n) => (Number(n) * 1.60934).toFixed(1) + "-km")
+      .replace(/\bmiles\b/g, "kilometers");
+  }
+  function reapplyUnits(scope) {
+    (scope || root).querySelectorAll("[data-raw]").forEach((n) => { n.textContent = displayText(n.dataset.raw); });
+  }
+  function closePopQuiet() { settingsOpen = false; if (settingsEl) settingsEl.hidden = true; }
   function renderChips() {
+    if (!chips) return;
     const ae = root.activeElement || document.activeElement;
     const focusedKey = ae && chips.contains(ae) ? ae.getAttribute("data-chip") : null;
     chips.textContent = "";
-    if (!SHOW_ASK || !FLAG_CONTROLS || !ready) { chips.hidden = true; closePopQuiet(); return; }
+    if (!SHOW_ASK || !FLAG_CONTROLS) { chips.hidden = true; closePopQuiet(); return; }
     const showTopics = chipsOn();
     const { order } = chipOrder();
-    const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
-    const showCompare = !!address2;
-    const visible = (showCompare ? ["compare"] : []).concat(["summary"], shown);
-    // The chip for the answer on screen reads "Clear"; a typed question (or a chip not on
-    // screen right now) puts "Clear" in the Summary slot, so there is always a way to clear.
-    const t = entries[current] ? entries[current].topic : undefined;
-    // While Settings is open it is the one chip reading "Clear"; the answer underneath is set aside.
-    const activeKey = settingsOpen || t === undefined ? null : t && visible.includes(t) ? t : "summary";
-    if (showTopics) chips.setAttribute("data-order", ["summary"].concat(order).join(","));
-    if (showCompare) chips.appendChild(toggleChip("compare", "Compare", "Compare both homes side by side", activeKey === "compare", busy, () => ask(CHIP.summary[1], "compare")));
-    // Sites with chips turned off keep a single Clear in this slot.
-    const sumActive = activeKey === "summary" || !FLAG_CHIPS;
-    chips.appendChild(toggleChip("summary", CHIP.summary[0], "Give me a summary of this neighborhood", sumActive, busy || (sumActive && !entries.length), () => ask(CHIP.summary[1], "summary")));
-    for (const id of shown) {
-      const [label, q] = CHIP[id];
-      chips.appendChild(toggleChip(id, label, q, activeKey === id, busy, () => ask(q, id)));
+    const shown = showTopics ? order : [];
+    const active = settingsOpen ? "settings" : (entries[current] && entries[current].topic) || "";
+    const ids = ["summary"].concat(shown);
+    chips.setAttribute("data-order", ids.concat(hasGear ? ["settings"] : []).join(","));
+    const add = (id, label, q) => {
+      const c = h("button", "dn-chip" + (active === id ? " on" : ""), label);
+      c.type = "button";
+      c.setAttribute("data-chip", id);
+      if (id !== "summary") c.setAttribute("data-topic", id);
+      c.setAttribute("aria-label", label);
+      c.disabled = busy;
+      c.addEventListener("click", () => {
+        if (!address) { setStatus("Enter an address first.", true); addrInput.focus(); return; }
+        closePopQuiet();
+        ask(q, id);
+      });
+      chips.appendChild(c);
+    };
+    add("summary", CHIP.summary[0], CHIP.summary[1]);
+    for (const id of shown) add(id, CHIP[id][0], CHIP[id][1]);
+    if (hasGear) {
+      const c = h("button", "dn-chip dn-set" + (settingsOpen ? " on" : ""), "⚙ Settings");
+      c.type = "button";
+      c.setAttribute("data-chip", "settings");
+      c.setAttribute("data-gear", "");
+      c.setAttribute("aria-label", "Settings");
+      c.setAttribute("aria-expanded", String(settingsOpen));
+      c.addEventListener("click", () => setPop(!settingsOpen));
+      chips.appendChild(c);
     }
-    if (showTopics && order.length > CHIPS_SHOWN - 1) {
-      const more = h("button", "clear", showAll ? "fewer" : "more");
-      more.type = "button";
-      more.setAttribute("data-more", "");
-      more.setAttribute("aria-expanded", String(showAll));
-      more.addEventListener("click", () => { showAll = !showAll; renderChips(); });
-      chips.appendChild(more);
-    }
-    if (hasGear && pop) chips.appendChild(settingsChip());
     chips.hidden = false;
     if (focusedKey) { const f = chips.querySelector('[data-chip="' + focusedKey + '"]'); if (f) f.focus(); }
   }
-
-  // ---------- settings gear ----------
+  function seg(key, opts, cur) {
+    return '<span class="dn-seg">' + opts.map((o) => '<button type="button" data-key="' + key + '" data-pref="' + o[0] + '" aria-pressed="' + (o[0] === cur ? "true" : "false") + '">' + o[1] + "</button>").join("") + "</span>";
+  }
+  function paintSettings() {
+    settingsEl.innerHTML =
+      '<h4>Settings <button type="button" class="dn-x" data-settings-close aria-label="Close settings">✕</button></h4>' +
+      '<div class="dn-srow"><span class="lab">Default tab</span>' + seg("tab", [["ask", "Type a Question"], ["talk", "Talk to your AI"]], getTab()) + "</div>" +
+      '<div class="dn-srow"><span class="lab">Default AI</span>' + seg("ai", AI_NAMES.map((a) => [a, a]), getAI()) + "</div>" +
+      '<div class="dn-srow"><span class="lab">Units</span>' + seg("units", [["mi", "Miles"], ["km", "Kilometers"]], getUnits()) + "</div>" +
+      '<div class="dn-srow"><span class="lab">Remembered topics</span><button type="button" class="dn-btn" data-forget>Forget the topics I\'ve asked about</button></div>' +
+      '<div class="dn-saved">Saved automatically on this device.</div>';
+    settingsEl.querySelector("[data-settings-close]").addEventListener("click", () => setPop(false));
+    settingsEl.querySelector("[data-forget]").addEventListener("click", () => { clearTopics(); renderChips(); });
+    settingsEl.querySelectorAll(".dn-seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        writePref(b.getAttribute("data-key"), b.getAttribute("data-pref"));
+        syncTiles();
+        if (b.getAttribute("data-key") === "units") reapplyUnits(view);
+        if (b.getAttribute("data-key") === "tab") showTab(getTab());
+        paintSettings();
+      });
+    });
+  }
   function setPop(open) {
-    if (!pop || !hasGear) return;
+    if (!hasGear || !settingsEl) return;
     settingsOpen = open;
-    pop.hidden = !open;
-    // Preferences and answers share the space under the bar: one at a time.
-    panel.hidden = open || !entries.length;
+    settingsEl.hidden = !open;
+    if (open) paintSettings();
+    if (answersEl) answersEl.hidden = open || !entries.length;
     renderChips();
   }
-  if (hasGear && pop) {
-    root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && settingsOpen) { setPop(false); const g = chips.querySelector('[data-chip="settings"]'); if (g) g.focus(); }
-    });
-    forgetBtn.addEventListener("click", () => { clearTopics(); topicOrder = null; renderChips(); });
+  function showTab(name) {
+    if (!(SHOW_ASK && SHOW_TALK)) return;
+    root.querySelectorAll(".dn-tab").forEach((t) => t.setAttribute("aria-selected", t.getAttribute("data-tab") === name ? "true" : "false"));
+    const askPane = $("[data-pane='ask']");
+    const talkPane = $("[data-pane='talk']");
+    if (askPane) askPane.hidden = name !== "ask";
+    if (talkPane) talkPane.hidden = name !== "talk";
   }
-
-  // ---------- address: manual override first, else the DN detector, else the buyer types it ----------
-  function setAddress(a, how) {
-    address = a;
-    ready = true;
-    needAddress = false;
-    addrEl.textContent = "";
-    const b = h("b", "", a);
-    addrEl.append(SHOW_ASK ? "Asking about " : "Talking about ", b, how === "manual" ? " (set by the site)" : "");
-    changeBtn.hidden = how !== "typed";
-    hint.textContent = "Ask anything about this home or neighborhood.";
-    input.placeholder = PLACEHOLDER;
-    input.disabled = false;
+  function syncTiles() {
+    const cur = getAI();
+    root.querySelectorAll(".dn-tile").forEach((t) => {
+      const on = t.getAttribute("data-ai") === cur;
+      t.classList.toggle("def", on);
+      t.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  function setTalkNote(msg) {
+    if (!talkNote) return;
+    talkNote.hidden = !msg;
+    talkNote.textContent = msg || "";
+  }
+  async function copyPrompt(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("aria-hidden", "true");
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return !!ok;
+      } catch (e2) { return false; }
+    }
+  }
+  async function openAI(name, extra, makeDefault) {
+    if (!String(address || "").trim()) {
+      setTalkNote("Enter an address first.");
+      if (addrInput) addrInput.focus();
+      return;
+    }
+    if (makeDefault) { writePref("ai", name); syncTiles(); }
+    const prompt = buildGrokPrompt(address, extra);
+    if (name === "Grok") {
+      setTalkNote("");
+      window.open(grokHref(address, extra), "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (AI_PREFILL[name]) {
+      setTalkNote("");
+      window.open(AI_PREFILL[name](prompt), "_blank", "noopener,noreferrer");
+      return;
+    }
+    const copied = await copyPrompt(prompt);
+    setTalkNote(copied ? "Prompt copied, paste it in" : "Couldn’t copy the prompt. Copy it and paste it in.");
+    window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+  }
+  function attachAutocomplete(field, row, onValue) {
+    let list = null, items = [], act = -1;
+    function close() { if (list) { list.remove(); list = null; } act = -1; }
+    function renderList() {
+      const q = field.value.trim().toLowerCase();
+      if (!q) { close(); return; }
+      items = LISTING_ADDRESSES.filter((a) => a.toLowerCase().indexOf(q) >= 0).slice(0, 6);
+      if (!list) { list = h("ul", "dn-ac"); list.setAttribute("role", "listbox"); row.appendChild(list); }
+      list.textContent = "";
+      if (!items.length) { list.appendChild(h("li", "empty", "Keep typing a street address")); return; }
+      items.forEach((a, i) => {
+        const li = h("li", i === act ? "act" : "", a);
+        li.setAttribute("role", "option");
+        li.addEventListener("mousedown", (ev) => { ev.preventDefault(); choose(a); });
+        list.appendChild(li);
+      });
+    }
+    function choose(a) { field.value = a; close(); if (onValue) onValue(a); }
+    field.addEventListener("input", () => { act = -1; renderList(); if (onValue) onValue(field.value.trim()); });
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && list) { e.stopPropagation(); close(); return; }
+      if (!list || !items.length) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); act = (act + 1) % items.length; renderList(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); act = (act - 1 + items.length) % items.length; renderList(); }
+      else if (e.key === "Enter" && act >= 0) { e.preventDefault(); choose(items[act]); }
+    });
+    field.addEventListener("blur", () => setTimeout(() => { if (root.activeElement !== field) close(); }, 150));
+  }
+  function selectOnClick(field) {
+    let just = false;
+    field.addEventListener("focus", () => { if (skipSelect) { skipSelect = false; return; } just = true; field.select(); });
+    field.addEventListener("mouseup", (e) => { if (just) { e.preventDefault(); field.select(); just = false; } });
+  }
+  function setAddress(a) {
+    address = String(a || "").trim();
+    ready = !!address;
+    needAddress = !address;
+    if (addrInput && root.activeElement !== addrInput) addrInput.value = address;
+    if (input) input.disabled = false;
     setStatus("");
-    cmpAdd.hidden = !SHOW_ASK || !!address2 || !cmpForm.hidden;
     syncGrok();
     showLauncher();
     renderChips();
     applyExperience();
+    syncTiles();
   }
   function wantAddress() {
-    needAddress = true;
-    ready = false;
     address = "";
-    addrEl.textContent = "Enter the home's address to get started.";
-    changeBtn.hidden = true;
-    hint.textContent = SHOW_ASK
-      ? "Type the street address, then ask your question."
-      : "Type the street address, then talk to Grok.";
-    input.placeholder = ADDR_PLACEHOLDER;
-    input.disabled = false;
-    cmpAdd.hidden = true;
-    closeCompareUi();
-    syncGrok();
+    ready = false;
+    needAddress = true;
+    if (addrInput && root.activeElement !== addrInput) addrInput.value = "";
+    if (input) input.disabled = false;
     showLauncher();
     renderChips();
     applyExperience();
   }
-  input.disabled = true;
-  if (manual) {
-    setAddress(manual, "manual");
-  } else if (!FLAG_AUTO) {
-    wantAddress();
-  } else {
+  function closeCompare() {
+    address2 = "";
+    if (cmpWrap) cmpWrap.innerHTML = "";
+    if (compareBtn) compareBtn.setAttribute("aria-pressed", "false");
+  }
+  function openCompare() {
+    cmpWrap.innerHTML = '<div class="dn-vs">Compare with</div><div class="dn-addr" data-addr="2"><input type="text" data-cmp-input aria-label="Compare address" autocomplete="off" maxlength="200" placeholder="Enter a second address or neighborhood"><button type="button" class="dn-x" data-cmp-remove aria-label="Remove comparison" title="Remove">✕</button></div>';
+    const row = cmpWrap.querySelector(".dn-addr");
+    const field = cmpWrap.querySelector("[data-cmp-input]");
+    compareBtn.setAttribute("aria-pressed", "true");
+    attachAutocomplete(field, row, (v) => { address2 = v; });
+    selectOnClick(field);
+    cmpWrap.querySelector("[data-cmp-remove]").addEventListener("click", () => { closeCompare(); compareBtn.focus(); });
+    skipSelect = true;
+    field.focus();
+    field.setSelectionRange(0, 0);
+  }
+  attachAutocomplete(addrInput, addrRow, (v) => { address = v; ready = !!v; needAddress = !v; syncGrok(); syncBubble(); });
+  selectOnClick(addrInput);
+  changeBtn.addEventListener("click", () => {
+    skipSelect = true;
+    addrInput.value = "";
+    address = "";
+    ready = false;
+    needAddress = true;
+    addrInput.dispatchEvent(new Event("input", { bubbles: true }));
+    addrInput.focus();
+    addrInput.setSelectionRange(0, 0);
+    syncGrok();
+    syncBubble();
+  });
+  compareBtn.addEventListener("click", () => {
+    if (compareBtn.getAttribute("aria-pressed") === "true") closeCompare();
+    else openCompare();
+  });
+  root.querySelectorAll(".dn-tab").forEach((t) => t.addEventListener("click", () => showTab(t.getAttribute("data-tab"))));
+  root.querySelectorAll(".dn-tile").forEach((t) => t.addEventListener("click", () => { openAI(t.getAttribute("data-ai"), "", true); }));
+  root.querySelectorAll(".dn-start").forEach((c) => c.addEventListener("click", () => { openAI(getAI(), (c.textContent || "").trim(), false); }));
+  syncTiles();
+  if (SHOW_ASK && SHOW_TALK) showTab(getTab());
+  if (manual) setAddress(manual);
+  else if (!FLAG_AUTO) wantAddress();
+  else {
     detectPageAddress().then((r) => {
       window.__dnAskDetected = { address: r.address, source: r.source, found: r.found, waitedMs: r.waitedMs };
-      if (r.found && r.address && !r.guessed) {
-        setAddress(r.address, "detected");
-      } else if (popup) {
-        // No listing address: ask the buyer to type one. Don't leave a broken launcher.
-        wantAddress();
-      } else {
-        addrEl.textContent = "No address found on this page.";
-        setStatus("We couldn't find a listing address here. A developer can set one with data-address=\"123 Main St, City, ST 12345\" on the script tag.", true);
-      }
-    }).catch(() => { if (popup) wantAddress(); });
+      if (r.found && r.address && !r.guessed) setAddress(r.address);
+      else wantAddress();
+    }).catch(() => wantAddress());
   }
-  changeBtn.addEventListener("click", () => { wantAddress(); input.value = ""; input.focus(); });
-
-  // ---------- compare two addresses ----------
-  function closeCompareUi() { cmpForm.hidden = true; cmpInput.value = ""; }
-  function openCompare(focus) {
-    if (!ready) return;
-    cmpAdd.hidden = true;
-    cmpForm.hidden = false;
-    if (focus) cmpInput.focus();
-  }
-  function setAddress2(a) {
-    address2 = a;
-    closeCompareUi();
-    addr2Text.textContent = a;
-    addr2Row.hidden = false;
-    cmpAdd.hidden = true;
-    setStatus("");
-    // The Compare chip shows up first in the chip bar now that there are two homes.
-    renderChips();
-  }
-  cmpAdd.addEventListener("click", () => openCompare(true));
-  cmpCancel.addEventListener("click", () => { closeCompareUi(); cmpAdd.hidden = !ready; cmpAdd.focus(); });
-  cmpRemove.addEventListener("click", () => {
-    address2 = "";
-    addr2Row.hidden = true;
-    cmpAdd.hidden = !ready;
-    renderChips();
-    cmpAdd.focus();
-  });
-  cmpForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const v = cmpInput.value.trim();
-    if (!looksLikeAddress(v)) { setStatus(ADDR_HELP, true); return; }
-    if (v.toLowerCase() === address.toLowerCase()) { setStatus("Pick a different address to compare.", true); return; }
-    setAddress2(v);
-  });
+  renderChips();
+  applyExperience();
 
   // ---------- rendering (same answer card as the live tab, minus tool labels) ----------
   const ERR_TITLE = {
@@ -782,15 +1058,24 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   function renderAnswer(col, a) {
     const card = h("div", "a");
+    const shown = (raw) => {
+      const n = h("span");
+      const value = raw == null ? "" : String(raw);
+      n.dataset.raw = value;
+      n.textContent = displayText(value);
+      return n;
+    };
     card.appendChild(h("p", "t", a.title));
-    card.appendChild(h("p", "x", a.text));
+    const body = h("p", "x");
+    body.appendChild(shown(a.text));
+    card.appendChild(body);
     if (a.facts && a.facts.length) {
       const grid = h("div", "facts");
       for (const f of a.facts) {
         const fc = h("div", "fact");
         fc.appendChild(h("div", "l", f.label));
-        fc.appendChild(h("div", "v", f.value));
-        if (f.sub) fc.appendChild(h("div", "s", f.sub));
+        const fv = h("div", "v"); fv.appendChild(shown(f.value)); fc.appendChild(fv);
+        if (f.sub) { const fs = h("div", "s"); fs.appendChild(shown(f.sub)); fc.appendChild(fs); }
         grid.appendChild(fc);
       }
       card.appendChild(grid);
@@ -807,14 +1092,14 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       a.table.rows.forEach((r, i) => {
         const tr = h("tr");
         tr.appendChild(h("th", "", r));
-        a.table.cols.forEach((c) => tr.appendChild(h("td", "", c.cells[i] == null ? "" : c.cells[i])));
+        a.table.cols.forEach((c) => { const td = h("td"); td.appendChild(shown(c.cells[i] == null ? "" : c.cells[i])); tr.appendChild(td); });
         tb.appendChild(tr);
       });
       t.appendChild(tb);
       sc.appendChild(t);
       card.appendChild(sc);
     }
-    if (a.source) card.appendChild(h("p", "src", "Source: " + a.source));
+    if (a.source) { const src = h("p", "src"); src.appendChild(shown("Source: " + a.source)); card.appendChild(src); }
     col.appendChild(card);
   }
 
@@ -831,7 +1116,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     nextBtn.disabled = current === entries.length - 1;
     // Showing an answer (a chip, a typed question, or the arrows) closes Preferences.
     closePopQuiet();
-    panel.hidden = false;
+    answersEl.hidden = false;
     renderChips();
     syncClear();
   }
@@ -846,7 +1131,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     current = -1;
     view.textContent = "";
     countEl.textContent = "";
-    panel.hidden = true;
+    answersEl.hidden = true;
     input.value = "";
     setStatus("");
     renderChips();
@@ -945,14 +1230,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (needAddress) {
-      const v = input.value.trim();
-      if (!looksLikeAddress(v)) { setStatus(ADDR_HELP, true); return; }
-      input.value = "";
-      setAddress(v, "typed");
-      return;
-    }
     if (!SHOW_ASK) return;
+    if (!address) { setStatus("Enter an address first.", true); addrInput.focus(); return; }
     ask(input.value);
   });
   applyExperience();

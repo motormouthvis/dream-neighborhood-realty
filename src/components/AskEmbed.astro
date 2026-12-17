@@ -1,0 +1,6 @@
+---
+// The same Ask box as the pop-up, placed in the page.
+const { address = "" } = Astro.props;
+---
+<div class="mx-auto w-full min-w-0 max-w-3xl" data-dn-ask data-mode="inline" data-address={address}></div>
+<script is:inline src="/embed/ask.js" async></script>
