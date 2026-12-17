@@ -245,7 +245,27 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .dn-seg { display: inline-flex; background: #f6f2e9; border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
 .dn-seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 11px; font: 600 12.5px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #6b7a72; cursor: pointer; }
 .dn-seg button[aria-pressed=true] { background: #3b5550; color: #fff; }
-.dn-saved, .dn-hint { font-size: 12.5px; color: #6b7a72; margin-top: 8px; }
+.dn-saved, .dn-hint, .dn-copy { font-size: 12.5px; color: #6b7a72; margin-top: 8px; }
+.dn-copy { margin: 14px 0 0; }
+.dn-font { display: inline-flex; align-items: center; gap: 8px; }
+.dn-font button { width: 32px; height: 32px; border-radius: 999px; border: 1px solid #3b5550; background: #fff; color: #3b5550; font: 700 16px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.dn-font button:disabled { opacity: .35; cursor: default; }
+.dn-font button:focus-visible { outline: 2px solid #5c7a72; outline-offset: 2px; }
+.dn-font [data-font-val] { min-width: 3.4em; text-align: center; font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; color: #14201d; }
+.dnbox { --dn-fs: 1; }
+.dnbox .dn-title { font-size: calc(24px * var(--dn-fs)); }
+.dnbox .dn-tab { font-size: calc(14px * var(--dn-fs)); }
+.dnbox .dn-addr input, .dnbox .dn-q input, .dnbox .dn-ac li { font-size: calc(15px * var(--dn-fs)); }
+.dnbox .dn-ac li { font-size: calc(14px * var(--dn-fs)); }
+.dnbox .dn-btn, .dnbox .tag, .dnbox .status { font-size: calc(13px * var(--dn-fs)); }
+.dnbox .dn-chip, .dnbox .dn-srow .lab, .dnbox .dn-tile, .dnbox .dn-talknote, .dnbox .dn-font [data-font-val] { font-size: calc(13.5px * var(--dn-fs)); }
+.dnbox .dn-settings h4 { font-size: calc(18px * var(--dn-fs)); }
+.dnbox .dn-seg button, .dnbox .dn-saved, .dnbox .dn-hint, .dnbox .dn-copy { font-size: calc(12.5px * var(--dn-fs)); }
+.dnbox .dn-tlead, .dnbox .dn-tile .mk, .dnbox .a { font-size: calc(14px * var(--dn-fs)); }
+.dnbox .dn-tile .dtag { font-size: calc(10px * var(--dn-fs)); }
+.dnbox .dn-starters .lbl, .dnbox .dn-vs, .dnbox .pending, .dnbox table { font-size: calc(12px * var(--dn-fs)); }
+.dnbox .fact .l, .dnbox .fact .s, .dnbox .src, .dnbox .foot { font-size: calc(11px * var(--dn-fs)); }
+.dnbox .fact .v { font-size: calc(13px * var(--dn-fs)); }
 .dn-tlead { font-size: 14px; color: #38463f; margin: 2px 2px 10px; }
 .dn-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .dn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid #e3dccd; background: #fff; border-radius: 16px; padding: 14px 6px 10px; cursor: pointer; font: 600 13.5px/1.2 "Urbanist", ui-sans-serif, system-ui, sans-serif; color: #14201d; }
@@ -267,8 +287,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   const ICON_SEND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const ICON_SPARK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>';
-  const ICON_PREV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-  const ICON_NEXT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
   const h = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -474,18 +492,14 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<div class="dn-chips" data-chips></div>' +
     '<div class="dn-settings" data-settings hidden></div>' +
     '<p class="status" data-status hidden></p>' +
-    '<div class="answers" data-answers hidden><div class="nav">' +
-    '<button type="button" data-prev aria-label="Earlier answer" title="Earlier answer">' + ICON_PREV + '</button>' +
-    '<span class="count" data-count aria-live="polite"></span>' +
-    '<button type="button" data-next aria-label="Newer answer" title="Newer answer">' + ICON_NEXT + '</button></div>' +
-    '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
+    '<div class="answers" data-answers hidden><div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
     '<div class="dn-pane" data-pane="talk"' + (SHOW_ASK ? ' hidden' : '') + '>' +
     '<div class="dn-tlead">Open this address in your AI</div>' +
     '<div class="dn-tiles" role="radiogroup" aria-label="AI">' + tilesHtml + '</div>' +
     '<div class="dn-starters"><span class="lbl">Or start with a question</span>' + startersHtml + '</div>' +
     '<div class="dn-talknote" data-talk-note hidden></div>' +
     '<p class="dn-hint">Click an AI to open it and make it your default. Your choice is remembered.</p></div>' +
-    '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API.</div>' +
+    '<div class="foot">Powered by <a href="https://dreamneighborhood.com" target="_blank" rel="noopener">Dream Neighborhood</a>®</div>' +
     '</section>';
   const popbar = popup
     ? '<div class="popbar"><button type="button" class="expand" data-expand aria-label="Expand" aria-pressed="false" title="Expand">' + ICON_EXPAND + '</button>' +
@@ -511,7 +525,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const $ = (sel) => root.querySelector(sel);
   const addrInput = $("[data-addr-input]"), addrRow = $("[data-addr-row]"), form = $("[data-form]"), input = $("[data-input]"), send = $("[data-send]");
   const chips = $("[data-chips]"), statusEl = $("[data-status]"), settingsEl = $("[data-settings]");
-  const answersEl = $("[data-answers]"), view = $("[data-view]"), prevBtn = $("[data-prev]"), nextBtn = $("[data-next]"), countEl = $("[data-count]");
+  const answersEl = $("[data-answers]"), view = $("[data-view]");
   const changeBtn = $("[data-change]"), compareBtn = $("[data-compare]"), cmpWrap = $("[data-cmp-wrap]");
   const talkNote = $("[data-talk-note]");
   const launcher = popup ? $("[data-launcher]") : null;
@@ -782,9 +796,25 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       localStorage.setItem(PREFS_KEY, JSON.stringify(o));
     } catch (e) {}
   }
+  const FONT_STEPS = [85, 95, 100, 110, 120, 130];
   function getAI() { const v = readPrefs().ai; return AI_NAMES.indexOf(v) >= 0 ? v : "Grok"; }
   function getTab() { return readPrefs().tab === "talk" ? "talk" : "ask"; }
   function getUnits() { return readPrefs().units === "km" ? "km" : "mi"; }
+  function getFont() {
+    const n = Number(readPrefs().font);
+    return FONT_STEPS.indexOf(n) >= 0 ? n : 100;
+  }
+  function applyFont() {
+    const box = root.querySelector(".dnbox");
+    if (box) box.style.setProperty("--dn-fs", String(getFont() / 100));
+  }
+  function stepFont(dir) {
+    const i = FONT_STEPS.indexOf(getFont());
+    const next = FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, i + dir))];
+    writePref("font", next);
+    applyFont();
+    paintSettings();
+  }
   function displayText(s) {
     const raw = s == null ? "" : String(s);
     if (getUnits() !== "km") return raw;
@@ -842,15 +872,23 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     return '<span class="dn-seg">' + opts.map((o) => '<button type="button" data-key="' + key + '" data-pref="' + o[0] + '" aria-pressed="' + (o[0] === cur ? "true" : "false") + '">' + o[1] + "</button>").join("") + "</span>";
   }
   function paintSettings() {
+    const font = getFont();
     settingsEl.innerHTML =
       '<h4>Settings <button type="button" class="dn-x" data-settings-close aria-label="Close settings">✕</button></h4>' +
       '<div class="dn-srow"><span class="lab">Default tab</span>' + seg("tab", [["ask", "Type a Question"], ["talk", "Talk to your AI"]], getTab()) + "</div>" +
       '<div class="dn-srow"><span class="lab">Default AI</span>' + seg("ai", AI_NAMES.map((a) => [a, a]), getAI()) + "</div>" +
       '<div class="dn-srow"><span class="lab">Units</span>' + seg("units", [["mi", "Miles"], ["km", "Kilometers"]], getUnits()) + "</div>" +
-      '<div class="dn-srow"><span class="lab">Remembered topics</span><button type="button" class="dn-btn" data-forget>Forget the topics I\'ve asked about</button></div>' +
-      '<div class="dn-saved">Saved automatically on this device.</div>';
+      '<div class="dn-srow"><span class="lab">Font size</span><span class="dn-font">' +
+      '<button type="button" data-font="-1" aria-label="Smaller text"' + (font === FONT_STEPS[0] ? " disabled" : "") + '>-</button>' +
+      '<span data-font-val>' + font + '%</span>' +
+      '<button type="button" data-font="1" aria-label="Larger text"' + (font === FONT_STEPS[FONT_STEPS.length - 1] ? " disabled" : "") + '>+</button>' +
+      "</span></div>" +
+      '<div class="dn-saved">Saved automatically on this device.</div>' +
+      '<p class="dn-copy">Copyright MotorMouth Corp. 2026</p>';
     settingsEl.querySelector("[data-settings-close]").addEventListener("click", () => setPop(false));
-    settingsEl.querySelector("[data-forget]").addEventListener("click", () => { clearTopics(); renderChips(); });
+    settingsEl.querySelectorAll("[data-font]").forEach((b) => {
+      b.addEventListener("click", () => stepFont(Number(b.getAttribute("data-font"))));
+    });
     settingsEl.querySelectorAll(".dn-seg button").forEach((b) => {
       b.addEventListener("click", () => {
         writePref(b.getAttribute("data-key"), b.getAttribute("data-pref"));
@@ -1103,7 +1141,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     col.appendChild(card);
   }
 
-  // ---------- one answer at a time, with arrows ----------
+  // The latest answer only. No history bar and no question bubble.
   function syncClear() { /* chips show their own Clear state; see renderChips */ }
   function show(i) {
     if (!entries.length) return;
@@ -1111,26 +1149,15 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     view.textContent = "";
     view.appendChild(entries[current].el);
     view.scrollTop = 0;
-    countEl.textContent = (current + 1) + " of " + entries.length;
-    prevBtn.disabled = current === 0;
-    nextBtn.disabled = current === entries.length - 1;
-    // Showing an answer (a chip, a typed question, or the arrows) closes Preferences.
     closePopQuiet();
     answersEl.hidden = false;
     renderChips();
     syncClear();
   }
-  prevBtn.addEventListener("click", () => show(current - 1));
-  nextBtn.addEventListener("click", () => show(current + 1));
-  view.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
-    if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
-  });
   function clearAll() {
     entries.length = 0;
     current = -1;
     view.textContent = "";
-    countEl.textContent = "";
     answersEl.hidden = true;
     input.value = "";
     setStatus("");
@@ -1158,7 +1185,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     setStatus("");
     const el = h("div");
     el.style.cssText = "display:flex;flex-direction:column;gap:8px";
-    el.appendChild(h("div", "q", q));
     const cols = [];
     const mkPending = () => {
       const col = h("div");
@@ -1187,8 +1213,9 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       el.appendChild(p.col);
       cols.push({ a: addrs[0], col: p.col, pending: p.pending });
     }
+    entries.length = 0;
     entries.push({ el, topic: topic || null, q });
-    show(entries.length - 1);
+    show(0);
     try {
       const results = await Promise.all(cols.map(async (c) => {
         try {
@@ -1234,5 +1261,6 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     if (!address) { setStatus("Enter an address first.", true); addrInput.focus(); return; }
     ask(input.value);
   });
+  applyFont();
   applyExperience();
 })();
