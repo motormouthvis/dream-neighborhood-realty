@@ -40,14 +40,11 @@
 // home" box inside a Shadow DOM so host-page CSS can't leak in or out.
 // Under the box sit question chips that remember which topics this buyer asks
 // about, in a small first-party cookie on the host site (dn_ask_topics).
-// Questions go to /api/ask on the script's own origin; the API key never
-// leaves the server.
+// Questions go to /api/ask on the script's own origin, and address suggestions
+// go to /api/suggest. The API key never leaves the server.
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
 import { buildGrokPrompt, grokHref } from "./grok-prompt.js";
 import { resolveMode, resolveShow } from "./mode.js";
-import { properties, fullAddress } from "../src/data/properties.js";
-
-const LISTING_ADDRESSES = properties.map((p) => fullAddress(p));
 const AI_NAMES = ["Grok", "ChatGPT", "Claude", "Gemini"];
 const AI_MARK = { Grok: "Gr", ChatGPT: "GPT", Claude: "Cl", Gemini: "Ge" };
 const STARTERS = ["Is this a good area for kids?", "What's the commute like?", "How safe is it at night?", "What's nearby to walk to?"];
@@ -73,6 +70,7 @@ import {
     Array.from(document.scripts).find((s) => /\/embed\/ask\.js(\?|$)/.test(s.src || ""));
   const apiBase = (script && script.src ? new URL(script.src).origin : "https://dreamneighborhoodrealty.com");
   const ENDPOINT = apiBase + "/api/ask";
+  const SUGGEST = apiBase + "/api/suggest";
 
   // ---------- styles (scoped to the shadow root) ----------
   const CSS = `
@@ -968,33 +966,93 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     setTalkNote(copied ? "Prompt copied, paste it in" : "Couldn’t copy the prompt. Copy it and paste it in.");
     window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
   }
+  const EMPTY_SUGGEST = "No matching addresses yet — keep typing";
   function attachAutocomplete(field, row, onValue) {
-    let list = null, items = [], act = -1;
-    function close() { if (list) { list.remove(); list = null; } act = -1; }
-    function renderList() {
-      const q = field.value.trim().toLowerCase();
-      if (!q) { close(); return; }
-      items = LISTING_ADDRESSES.filter((a) => a.toLowerCase().indexOf(q) >= 0).slice(0, 6);
+    let list = null, items = [], act = -1, timer = 0, seq = 0, ctrl = null;
+    function close() { if (list) { list.remove(); list = null; } act = -1; items = []; }
+    function showList() {
       if (!list) { list = h("ul", "dn-ac"); list.setAttribute("role", "listbox"); row.appendChild(list); }
       list.textContent = "";
-      if (!items.length) { list.appendChild(h("li", "empty", "Keep typing a street address")); return; }
-      items.forEach((a, i) => {
-        const li = h("li", i === act ? "act" : "", a);
+      if (!items.length) { list.appendChild(h("li", "empty", EMPTY_SUGGEST)); return; }
+      items.forEach((item, i) => {
+        const li = h("li", i === act ? "act" : "", item.label);
         li.setAttribute("role", "option");
-        li.addEventListener("mousedown", (ev) => { ev.preventDefault(); choose(a); });
+        li.addEventListener("mousedown", (ev) => { ev.preventDefault(); choose(item); });
         list.appendChild(li);
       });
     }
-    function choose(a) { field.value = a; close(); if (onValue) onValue(a); }
-    field.addEventListener("input", () => { act = -1; renderList(); if (onValue) onValue(field.value.trim()); });
+    function choose(item) {
+      const value = item.query;
+      field.value = value;
+      seq++;
+      if (ctrl) ctrl.abort();
+      clearTimeout(timer);
+      close();
+      if (onValue) onValue(value, true);
+    }
+    async function load(q) {
+      if (ctrl) ctrl.abort();
+      const ac = new AbortController();
+      ctrl = ac;
+      const my = ++seq;
+      try {
+        const r = await fetch(SUGGEST, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ q, limit: 6 }),
+          signal: ac.signal,
+        });
+        const j = await r.json().catch(() => ({}));
+        if (my !== seq || ac.signal.aborted || field.value.trim() !== q) return;
+        const rows = Array.isArray(j.results) ? j.results : [];
+        items = rows.map((item) => ({
+          label: String(item && item.label || "").trim(),
+          query: String(item && (item.query || item.label) || "").trim(),
+        })).filter((item) => item.label && item.query).slice(0, 6);
+        act = -1;
+        showList();
+      } catch (e) {
+        if (ac.signal.aborted || my !== seq || field.value.trim() !== q) return;
+        items = [];
+        act = -1;
+        showList();
+      }
+    }
+    function schedule() {
+      const q = field.value.trim();
+      act = -1;
+      if (ctrl) ctrl.abort();
+      clearTimeout(timer);
+      if (q.length < 2) { close(); return; }
+      close();
+      timer = setTimeout(() => load(q), 180);
+    }
+    field.addEventListener("input", () => { schedule(); if (onValue) onValue(field.value.trim(), false); });
     field.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && list) { e.stopPropagation(); close(); return; }
+      if (e.key === "Escape" && list) {
+        e.stopPropagation();
+        seq++;
+        if (ctrl) ctrl.abort();
+        clearTimeout(timer);
+        close();
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (list && act >= 0 && items[act]) choose(items[act]);
+        else { close(); if (onValue) onValue(field.value.trim(), true); }
+        return;
+      }
       if (!list || !items.length) return;
-      if (e.key === "ArrowDown") { e.preventDefault(); act = (act + 1) % items.length; renderList(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); act = (act - 1 + items.length) % items.length; renderList(); }
-      else if (e.key === "Enter" && act >= 0) { e.preventDefault(); choose(items[act]); }
+      if (e.key === "ArrowDown") { e.preventDefault(); act = act < 0 ? 0 : (act + 1) % items.length; showList(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); act = act < 0 ? items.length - 1 : (act - 1 + items.length) % items.length; showList(); }
     });
     field.addEventListener("blur", () => setTimeout(() => { if (root.activeElement !== field) close(); }, 150));
+  }
+  function refreshOpenAnswer() {
+    if (busy || !ready || current < 0 || !entries[current] || !entries[current].q) return;
+    const cur = entries[current];
+    ask(cur.q, cur.topic, true);
   }
   function selectOnClick(field) {
     let just = false;
@@ -1034,14 +1092,27 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     const row = cmpWrap.querySelector(".dn-addr");
     const field = cmpWrap.querySelector("[data-cmp-input]");
     compareBtn.setAttribute("aria-pressed", "true");
-    attachAutocomplete(field, row, (v) => { address2 = v; });
+    attachAutocomplete(field, row, (v, committed) => {
+      address2 = v;
+      if (committed && address) refreshOpenAnswer();
+    });
     selectOnClick(field);
     cmpWrap.querySelector("[data-cmp-remove]").addEventListener("click", () => { closeCompare(); compareBtn.focus(); });
     skipSelect = true;
     field.focus();
     field.setSelectionRange(0, 0);
   }
-  attachAutocomplete(addrInput, addrRow, (v) => { address = v; ready = !!v; needAddress = !v; syncGrok(); syncBubble(); });
+  attachAutocomplete(addrInput, addrRow, (v, committed) => {
+    address = v;
+    ready = !!v;
+    needAddress = !v;
+    syncGrok();
+    syncBubble();
+    if (committed) {
+      if (talkNote && talkNote.textContent === "Enter an address first.") setTalkNote("");
+      refreshOpenAnswer();
+    }
+  });
   selectOnClick(addrInput);
   changeBtn.addEventListener("click", () => {
     skipSelect = true;
