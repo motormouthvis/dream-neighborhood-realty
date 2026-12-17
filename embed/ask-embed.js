@@ -16,6 +16,8 @@
 //   <script src="https://dreamneighborhoodrealty.com/embed/ask.js" async></script>
 //
 // data-mode on the script tag wins: "popup" or "inline" ("pop-up" is popup).
+// data-show="ask", "talk", or "ask,talk" (default both) on the script tag or
+// the container. The script tag wins. Unknown values show both.
 // data-address="123 Main St, City, ST 12345" overrides auto-detect.
 //
 // Optional settings, set on the script tag or the container (all default to
@@ -37,7 +39,7 @@
 // leaves the server.
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
 import { grokHref } from "./grok-prompt.js";
-import { resolveMode } from "./mode.js";
+import { resolveMode, resolveShow } from "./mode.js";
 
 (function () {
   "use strict";
@@ -257,6 +259,13 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     hasContainer: !!container,
   });
   const popup = mode === "popup";
+  const attrIfSet = (el, name) => (el && el.hasAttribute(name) ? el.getAttribute(name) : undefined);
+  const experiences = resolveShow({
+    scriptShow: attrIfSet(script, "data-show"),
+    containerShow: attrIfSet(container, "data-show"),
+  });
+  const SHOW_ASK = experiences.ask;
+  const SHOW_TALK = experiences.talk;
   function flag(names) {
     for (const holder of [container, script]) {
       if (!holder) continue;
@@ -270,11 +279,13 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const FLAG_AUTO = flag(["data-auto-detect"]);
   const FLAG_CONTROLS = flag(["data-controls", "data-show-controls"]);
 
+  const showValue = SHOW_ASK && SHOW_TALK ? "ask,talk" : SHOW_ASK ? "ask" : "talk";
   let host;
   if (popup) {
     host = document.createElement("div");
     host.setAttribute("data-dn-ask-popup", "");
     host.setAttribute("data-dn-mode", "popup");
+    host.setAttribute("data-dn-show", showValue);
     // Inline !important so an IDX stylesheet can't restyle the host element
     // itself (shadow DOM already isolates everything inside it). `all` is
     // omitted: as a shorthand it would reset the longhands below.
@@ -309,9 +320,11 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   } else if (container) {
     host = container;
     host.setAttribute("data-dn-mode", "inline");
+    host.setAttribute("data-dn-show", showValue);
   } else {
     host = document.createElement("div");
     host.setAttribute("data-dn-mode", "inline");
+    host.setAttribute("data-dn-show", showValue);
     if (script && script.parentNode) script.parentNode.insertBefore(host, script.nextSibling);
     else (document.body || document.documentElement).appendChild(host);
   }
@@ -332,8 +345,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     } catch (e) { try { localStorage.removeItem(PREFS_KEY); } catch (e2) {} }
   })();
   // Topic chips always show whenever the site allows them and controls are on.
-  const chipsOn = () => FLAG_CHIPS && FLAG_CONTROLS;
-  const hasGear = FLAG_CONTROLS && FLAG_CHIPS;
+  const chipsOn = () => SHOW_ASK && FLAG_CHIPS && FLAG_CONTROLS;
+  const hasGear = SHOW_ASK && FLAG_CONTROLS && FLAG_CHIPS;
 
   const root = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
@@ -381,10 +394,12 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
     '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API.</div>' +
     '</section>';
+  const launcherLabel = SHOW_TALK && !SHOW_ASK ? "Talk" : "Ask";
+  const launcherAria = SHOW_TALK && !SHOW_ASK ? "Talk to Grok about the neighborhood" : "Ask about the neighborhood";
   if (popup) {
     wrap.innerHTML =
-      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="Ask about the neighborhood">' +
-      ICON_SPARK + '<span>Ask</span></button>' +
+      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="' + launcherAria + '">' +
+      ICON_SPARK + '<span>' + launcherLabel + '</span></button>' +
       '<div class="scrim" data-scrim hidden></div>' +
       '<div class="dialog" id="dn-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="t" tabindex="-1" data-dialog hidden>' +
       cardHtml + '</div>';
@@ -407,6 +422,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
+  if (SHOW_TALK && !SHOW_ASK) {
+    const titleEl = root.querySelector("#t");
+    if (titleEl) titleEl.textContent = "Talk about this home";
+  }
 
   let address = "";
   let address2 = "";
@@ -420,6 +439,11 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 
   function syncGrok() {
     if (!grokEl) return;
+    if (!SHOW_TALK) {
+      grokEl.hidden = true;
+      grokEl.removeAttribute("href");
+      return;
+    }
     const href = grokHref(address);
     if (!href) {
       grokEl.hidden = true;
@@ -431,6 +455,21 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   function showLauncher() {
     if (launcher) launcher.hidden = false;
+  }
+  // Talk-only hides the question box once an address exists. Until then the
+  // same input is how the buyer types an address. Ask-only never shows Grok.
+  function applyExperience() {
+    const showAskUi = SHOW_ASK || needAddress;
+    form.hidden = !showAskUi;
+    hint.hidden = !showAskUi;
+    if (!SHOW_ASK) {
+      chips.hidden = true;
+      cmpAdd.hidden = true;
+      cmpForm.hidden = true;
+      panel.hidden = true;
+      if (pop) pop.hidden = true;
+      addr2Row.hidden = true;
+    }
   }
   function lockPage(on) {
     const doc = document.documentElement;
@@ -578,7 +617,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     const ae = root.activeElement || document.activeElement;
     const focusedKey = ae && chips.contains(ae) ? ae.getAttribute("data-chip") : null;
     chips.textContent = "";
-    if (!FLAG_CONTROLS || !ready) { chips.hidden = true; closePopQuiet(); return; }
+    if (!SHOW_ASK || !FLAG_CONTROLS || !ready) { chips.hidden = true; closePopQuiet(); return; }
     const showTopics = chipsOn();
     const { order } = chipOrder();
     const shown = showTopics ? (showAll ? order : order.slice(0, CHIPS_SHOWN - 1)) : [];
@@ -634,16 +673,17 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     needAddress = false;
     addrEl.textContent = "";
     const b = h("b", "", a);
-    addrEl.append("Asking about ", b, how === "manual" ? " (set by the site)" : "");
+    addrEl.append(SHOW_ASK ? "Asking about " : "Talking about ", b, how === "manual" ? " (set by the site)" : "");
     changeBtn.hidden = how !== "typed";
     hint.textContent = "Ask anything about this home or neighborhood.";
     input.placeholder = PLACEHOLDER;
     input.disabled = false;
     setStatus("");
-    cmpAdd.hidden = !!address2 || !cmpForm.hidden;
+    cmpAdd.hidden = !SHOW_ASK || !!address2 || !cmpForm.hidden;
     syncGrok();
     showLauncher();
     renderChips();
+    applyExperience();
   }
   function wantAddress() {
     needAddress = true;
@@ -651,7 +691,9 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     address = "";
     addrEl.textContent = "Enter the home's address to get started.";
     changeBtn.hidden = true;
-    hint.textContent = "Type the street address, then ask your question.";
+    hint.textContent = SHOW_ASK
+      ? "Type the street address, then ask your question."
+      : "Type the street address, then talk to Grok.";
     input.placeholder = ADDR_PLACEHOLDER;
     input.disabled = false;
     cmpAdd.hidden = true;
@@ -659,6 +701,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     syncGrok();
     showLauncher();
     renderChips();
+    applyExperience();
   }
   input.disabled = true;
   if (manual) {
@@ -909,6 +952,8 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       setAddress(v, "typed");
       return;
     }
+    if (!SHOW_ASK) return;
     ask(input.value);
   });
+  applyExperience();
 })();
