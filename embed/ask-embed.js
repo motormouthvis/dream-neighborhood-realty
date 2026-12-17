@@ -18,6 +18,10 @@
 // data-mode on the script tag wins: "popup" or "inline" ("pop-up" is popup).
 // data-show="ask", "talk", or "ask,talk" (default both) on the script tag or
 // the container. The script tag wins. Unknown values show both.
+// The launcher reads "Ask about the neighborhood" ("Ask" on a narrow phone),
+// in every mode. A speech bubble names the street and can be dismissed for
+// the session. On a desktop the panel opens at 640×640, can be resized from
+// the top and left, and remembers that size.
 // data-address="123 Main St, City, ST 12345" overrides auto-detect.
 //
 // Optional settings, set on the script tag or the container (all default to
@@ -40,6 +44,10 @@
 import { detectPageAddress } from "../vendor/address-detector/detect-address.js";
 import { grokHref } from "./grok-prompt.js";
 import { resolveMode, resolveShow } from "./mode.js";
+import { bubbleText, resolveTooltip, LAUNCHER_LABEL, LAUNCHER_LABEL_SHORT, BUBBLE_DISMISS_KEY } from "./bubble.js";
+import {
+  PANEL_SIZE_KEY, PANEL_DEFAULT_W, PANEL_DEFAULT_H, isPhone, clampSize, expandedSize, parseStored, serializeSize,
+} from "./panel-size.js";
 
 (function () {
   "use strict";
@@ -152,21 +160,43 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
 .grok { display: flex; align-items: center; justify-content: center; margin-top: 12px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #3b5550; background: #fff; color: #3b5550; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .grok:hover { background: #f6f2e9; }
 .grok:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-.launcher { pointer-events: auto; position: fixed; z-index: 3; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #3b5550; color: #fff; font: 600 15px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(20,32,29,.75); }
+.dock { pointer-events: auto; position: fixed; z-index: 4; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 10px; max-width: calc(100vw - 24px); }
+.bubble { position: relative; max-width: 240px; margin: 0; background: #fff; color: #14201d; border-radius: 16px 16px 4px 16px; padding: 10px 28px 10px 12px; box-shadow: 0 12px 28px -14px rgba(20,32,29,.7); border: 1px solid rgba(20,32,29,.08); font: 500 13px/1.35 "Urbanist", ui-sans-serif, system-ui, sans-serif; }
+.bubble p { margin: 0; }
+.bubble-x { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border: 0; border-radius: 999px; background: transparent; color: #6b7a72; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; }
+.bubble-x:hover { color: #14201d; }
+.bubble-x:focus-visible { outline: 2px solid #5c7a72; outline-offset: 2px; }
+.launcher { pointer-events: auto; position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #3b5550; color: #fff; font: 600 15px/1 "Urbanist", ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(20,32,29,.75); }
 .launcher:hover { background: #2a3e3a; }
 .launcher:focus-visible { outline: 2px solid #14201d; outline-offset: 3px; }
 .launcher svg { display: block; }
+.launcher .lab-short { display: none; }
 .scrim { pointer-events: auto; position: fixed; inset: 0; z-index: 1; background: rgba(20,32,29,.38); }
-.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(440px, calc(100vw - 32px)); max-height: min(740px, calc(100dvh - 96px - env(safe-area-inset-bottom))); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 24px; outline: none; }
-.dialog .card { margin: 0; }
-.xclose { flex: none; margin-left: auto; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; font-size: 22px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
-.xclose:hover { border-color: #3b5550; color: #3b5550; }
-.xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
-@media (max-width: 520px) {
-  .dialog { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); max-height: calc(100dvh - 92px - env(safe-area-inset-bottom)); }
+.dialog { pointer-events: auto; position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); width: min(640px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 96px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; border-radius: 24px; outline: none; background: #fff; }
+.dialog .card { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0; box-shadow: none; border-radius: inherit; }
+.dialog .body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.dialog .head, .dialog .foot { flex: none; }
+.dialog .head { flex-wrap: nowrap; }
+.dialog h2 { overflow-wrap: anywhere; }
+.head-actions { display: flex; flex: none; align-items: center; gap: 8px; position: relative; z-index: 5; }
+.expand, .xclose { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(20,32,29,.14); background: #fff; color: #38463f; padding: 0; cursor: pointer; display: inline-grid; place-items: center; box-shadow: 0 1px 2px rgba(20,32,29,.08); }
+.xclose { font-size: 22px; line-height: 1; }
+.expand:hover, .xclose:hover { border-color: #3b5550; color: #3b5550; }
+.expand:focus-visible, .xclose:focus-visible { outline: 2px solid #5c7a72; outline-offset: 3px; }
+.rz { position: absolute; z-index: 3; touch-action: none; background: transparent; }
+.rz-top { top: 0; left: 18px; right: 0; height: 8px; cursor: ns-resize; }
+.rz-left { top: 18px; left: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.rz-corner { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; border-top-left-radius: 24px; background: linear-gradient(135deg, transparent 46%, rgba(20,32,29,.45) 46%, rgba(20,32,29,.45) 58%, transparent 58%); }
+.rz:focus-visible { outline: 2px solid #5c7a72; outline-offset: -2px; }
+@media (max-width: 640px) {
+  .dock { flex-direction: column; align-items: flex-end; }
+  .launcher .lab-long { display: none; }
+  .launcher .lab-short { display: inline; }
+  .dialog { inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; right: 0 !important; bottom: 0 !important; border-radius: 0; }
+  .rz, .expand { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .pending i, .dialog, .scrim, .launcher { animation: none; transition: none; } }
-@media print { .launcher, .scrim, .dialog { display: none !important; } }
+@media print { .launcher, .scrim, .dialog, .dock { display: none !important; } }
 `;
 
   const ICON_SEND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -359,8 +389,10 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
       '<button type="button" class="forget" data-forget>Forget the topics I\'ve asked about</button></div>'
     : "";
 
+  const ICON_EXPAND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>';
   const closeHtml = popup
-    ? '<button type="button" class="xclose" data-close aria-label="Close">&times;</button>'
+    ? '<div class="head-actions"><button type="button" class="expand" data-expand aria-label="Expand" aria-pressed="false" title="Expand">' + ICON_EXPAND + '</button>' +
+      '<button type="button" class="xclose" data-close aria-label="Close">&times;</button></div>'
     : "";
   const cardHtml =
     '<section class="card" aria-labelledby="t">' +
@@ -393,14 +425,18 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     '<div class="view" data-view aria-live="polite" tabindex="0"></div></div></div>' +
     '<div class="foot">Live data from <a href="https://dreamneighborhood.com/pricing/" target="_blank" rel="noopener">Dream Neighborhood Data</a>, an MCP server and API.</div>' +
     '</section>';
-  const launcherLabel = SHOW_TALK && !SHOW_ASK ? "Talk" : "Ask";
-  const launcherAria = SHOW_TALK && !SHOW_ASK ? "Talk to Grok about the neighborhood" : "Ask about the neighborhood";
   if (popup) {
     wrap.innerHTML =
-      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="' + launcherAria + '">' +
-      ICON_SPARK + '<span>' + launcherLabel + '</span></button>' +
+      '<div class="dock" data-dock>' +
+      '<div class="bubble" data-bubble id="dn-ask-tip" role="tooltip" hidden><p data-bubble-text></p>' +
+      '<button type="button" class="bubble-x" data-bubble-dismiss aria-label="Dismiss">&times;</button></div>' +
+      '<button type="button" class="launcher" data-launcher hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="dn-ask-dialog" aria-label="' + LAUNCHER_LABEL + '">' +
+      ICON_SPARK + '<span class="lab-long" data-label-long>' + LAUNCHER_LABEL + '</span><span class="lab-short" data-label-short>' + LAUNCHER_LABEL_SHORT + '</span></button></div>' +
       '<div class="scrim" data-scrim hidden></div>' +
       '<div class="dialog" id="dn-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="t" tabindex="-1" data-dialog hidden>' +
+      '<div class="rz rz-top" data-resize="top" role="separator" aria-orientation="horizontal" aria-label="Resize from the top edge" tabindex="0"></div>' +
+      '<div class="rz rz-left" data-resize="left" role="separator" aria-orientation="vertical" aria-label="Resize from the left edge" tabindex="0"></div>' +
+      '<div class="rz rz-corner" data-resize="corner" role="separator" aria-label="Resize from the top left corner" tabindex="0"></div>' +
       cardHtml + '</div>';
   } else {
     wrap.innerHTML = cardHtml;
@@ -418,6 +454,12 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   const scrim = popup ? $("[data-scrim]") : null;
   const dialog = popup ? $("[data-dialog]") : null;
   const closeBtn = popup ? $("[data-close]") : null;
+  const dock = popup ? $("[data-dock]") : null;
+  const bubble = popup ? $("[data-bubble]") : null;
+  const bubbleTextEl = popup ? $("[data-bubble-text]") : null;
+  const bubbleDismiss = popup ? $("[data-bubble-dismiss]") : null;
+  const expandBtn = popup ? $("[data-expand]") : null;
+  const tooltipOpt = resolveTooltip(attrIfSet(script, "data-tooltip") !== undefined ? attrIfSet(script, "data-tooltip") : attrIfSet(container, "data-tooltip"));
   const PLACEHOLDER = window.matchMedia && window.matchMedia("(max-width: 480px)").matches ? "Ask about this home…" : "Ask about this home or neighborhood…";
   const ADDR_PLACEHOLDER = "Enter a home address, e.g. 123 Main St, City, ST 12345";
   input.placeholder = PLACEHOLDER;
@@ -454,6 +496,125 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   function showLauncher() {
     if (launcher) launcher.hidden = false;
+    syncBubble();
+  }
+  let bubbleHover = false;
+  let bubbleDismissed = false;
+  try { bubbleDismissed = sessionStorage.getItem(BUBBLE_DISMISS_KEY) === "1"; } catch (e) {}
+  function syncBubble() {
+    if (!bubble) return;
+    const text = bubbleText({
+      address,
+      talkOnly: SHOW_TALK && !SHOW_ASK,
+      template: tooltipOpt.template,
+      enabled: tooltipOpt.enabled,
+    });
+    const show = !!text && !dialogOpen && (!bubbleDismissed || bubbleHover);
+    bubbleTextEl.textContent = text;
+    bubble.hidden = !show;
+    if (show) launcher.setAttribute("aria-describedby", "dn-ask-tip");
+    else launcher.removeAttribute("aria-describedby");
+  }
+  if (popup && tooltipOpt.enabled) {
+    dock.addEventListener("mouseenter", () => { bubbleHover = true; syncBubble(); });
+    dock.addEventListener("mouseleave", () => { bubbleHover = false; syncBubble(); });
+    launcher.addEventListener("focus", () => { bubbleHover = true; syncBubble(); });
+    launcher.addEventListener("blur", () => { bubbleHover = false; syncBubble(); });
+    bubbleDismiss.addEventListener("click", (e) => {
+      e.stopPropagation();
+      bubbleDismissed = true;
+      bubbleHover = false;
+      try { sessionStorage.setItem(BUBBLE_DISMISS_KEY, "1"); } catch (err) {}
+      syncBubble();
+    });
+  }
+  let panelState = { userWidth: PANEL_DEFAULT_W, userHeight: PANEL_DEFAULT_H, expanded: false };
+  try {
+    const saved = parseStored(localStorage.getItem(PANEL_SIZE_KEY));
+    if (saved) panelState = saved;
+  } catch (e) {}
+  function writePanelSize() {
+    try { localStorage.setItem(PANEL_SIZE_KEY, serializeSize(panelState)); } catch (e) {}
+  }
+  function applyPanelSize() {
+    if (!dialog) return;
+    const phone = isPhone(window.innerWidth);
+    dialog.classList.toggle("is-phone", phone);
+    root.querySelectorAll("[data-resize]").forEach((el) => { el.tabIndex = phone ? -1 : 0; });
+    if (phone) {
+      dialog.style.width = "";
+      dialog.style.height = "";
+      if (expandBtn) expandBtn.hidden = true;
+      return;
+    }
+    if (expandBtn) expandBtn.hidden = false;
+    const box = panelState.expanded
+      ? expandedSize(window.innerWidth, window.innerHeight)
+      : clampSize(panelState.userWidth, panelState.userHeight, window.innerWidth, window.innerHeight);
+    dialog.style.width = box.width + "px";
+    dialog.style.height = box.height + "px";
+    if (expandBtn) {
+      const on = !!panelState.expanded;
+      expandBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      expandBtn.setAttribute("aria-label", on ? "Restore size" : "Expand");
+      expandBtn.title = on ? "Restore size" : "Expand";
+    }
+  }
+  function nudgeSize(dw, dh) {
+    const box = clampSize(panelState.userWidth + dw, panelState.userHeight + dh, window.innerWidth, window.innerHeight);
+    panelState.expanded = false;
+    panelState.userWidth = box.width;
+    panelState.userHeight = box.height;
+    applyPanelSize();
+    writePanelSize();
+  }
+  if (popup) {
+    applyPanelSize();
+    window.addEventListener("resize", applyPanelSize);
+    window.addEventListener("load", applyPanelSize);
+    requestAnimationFrame(() => requestAnimationFrame(applyPanelSize));
+    expandBtn.addEventListener("click", () => {
+      panelState.expanded = !panelState.expanded;
+      applyPanelSize();
+      writePanelSize();
+    });
+    root.querySelectorAll("[data-resize]").forEach((handle) => {
+      handle.addEventListener("pointerdown", (e) => {
+        if (isPhone(window.innerWidth) || e.button > 0) return;
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        const mode = handle.getAttribute("data-resize");
+        const startX = e.clientX, startY = e.clientY;
+        const startW = dialog.offsetWidth, startH = dialog.offsetHeight;
+        function move(ev) {
+          let w = startW, h = startH;
+          if (mode === "left" || mode === "corner") w = startW + (startX - ev.clientX);
+          if (mode === "top" || mode === "corner") h = startH + (startY - ev.clientY);
+          const box = clampSize(w, h, window.innerWidth, window.innerHeight);
+          panelState.expanded = false;
+          panelState.userWidth = box.width;
+          panelState.userHeight = box.height;
+          applyPanelSize();
+        }
+        function up(ev) {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", up);
+          handle.removeEventListener("pointercancel", up);
+          writePanelSize();
+          try { handle.releasePointerCapture(ev.pointerId); } catch (err) {}
+        }
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+        handle.addEventListener("pointercancel", up);
+      });
+      handle.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 48 : 16;
+        if (e.key === "ArrowLeft") { e.preventDefault(); nudgeSize(step, 0); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); nudgeSize(-step, 0); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); nudgeSize(0, step); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); nudgeSize(0, -step); }
+      });
+    });
   }
   // Talk-only hides the question box once an address exists. Until then the
   // same input is how the buyer types an address. Ask-only never shows Grok.
@@ -484,7 +645,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
   }
   function focusables(scope) {
     const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(scope.querySelectorAll(sel)).filter((el) => !el.closest("[hidden]"));
+    return Array.from(scope.querySelectorAll(sel)).filter((el) => !el.closest("[hidden]") && el.getClientRects().length > 0);
   }
   function openPopup() {
     if (!popup || dialogOpen) return;
@@ -493,6 +654,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     dialog.hidden = false;
     launcher.setAttribute("aria-expanded", "true");
     lockPage(true);
+    syncBubble();
     dialog.focus();
   }
   function closePopup() {
@@ -502,6 +664,7 @@ tbody th { font-weight: 500; color: #6b7a72; white-space: nowrap; }
     dialog.hidden = true;
     launcher.setAttribute("aria-expanded", "false");
     lockPage(false);
+    syncBubble();
     if (!launcher.hidden) launcher.focus();
   }
   if (popup) {
