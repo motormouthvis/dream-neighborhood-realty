@@ -16,6 +16,8 @@ export function getStaticPaths() {
 }
 
 const { p } = Astro.props;
+// Two existing listings only, so the floating Ask launcher can be tried without covering the rest of the site.
+const askPopup = p.slug === "2436-lake-view-ave" || p.slug === "6947-oporto-drive";
 const agent = agents[p.agent];
 const similar = properties
   .filter((x) => x.slug !== p.slug && x.neighborhood === p.neighborhood)
@@ -36,6 +38,7 @@ const facts = [
   image={p.images[0]}
   listing={p}
   disablePopup={true}
+  askPopup={askPopup}
 >
   <article itemscope itemtype="https://schema.org/SingleFamilyResidence">
     <!-- Breadcrumb + heading -->

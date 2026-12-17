@@ -1,5 +1,6 @@
-// Demo listings. Addresses are real, geocodable US addresses so the
-// Demo listings use real, geocodable U.S. addresses.
+// Demo listings. Addresses are real, geocodable U.S. addresses.
+// The on-site Ask card picks from this list. /api/ask also accepts any
+// US street address the embed detected or the buyer typed.
 const img = (id, w = 1200) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
 

@@ -13,7 +13,9 @@ const origin =
     ? process.env.DEPLOY_PRIME_URL
     : "https://dreamneighborhoodrealty.com";
 const embedSrc = origin + "/embed/ask.js";
-const shown = snippet(c.attrs, "https://dreamneighborhoodrealty.com/embed/ask.js");
+// These pages stay inline. A plain script tag (no data-mode, no container) is the pop-up.
+const attrs = { "data-mode": "inline", ...c.attrs };
+const shown = snippet(attrs, "https://dreamneighborhoodrealty.com/embed/ask.js");
 ---
 <!doctype html>
 <html lang="en">
@@ -46,7 +48,7 @@ const shown = snippet(c.attrs, "https://dreamneighborhoodrealty.com/embed/ask.js
       <p class="label">Snippet on this page</p>
       <code data-snippet>{shown}</code>
       <p class="label">The box</p>
-      <script is:inline src={embedSrc} async {...c.attrs}><\/script>
+      <script is:inline src={embedSrc} async {...attrs}><\/script>
     </div>
   </body>
 </html>

@@ -13,6 +13,8 @@ const {
   /** Geocodable anchor for neighborhood pages (Open Graph + JSON-LD Place). */
   place = null,
   disablePopup = false,
+  /** Floating Ask launcher (embed/ask.js, pop-up mode). Used on two listing pages. */
+  askPopup = false,
 } = Astro.props;
 
 // Use ASCII " | " so document.title stays valid for third-party parsers (e.g. DN
@@ -133,5 +135,7 @@ const placeJsonLd =
         els.forEach((el) => el.classList.add("is-visible"));
       }
     </script>
+
+    {askPopup && <script is:inline src="/embed/ask.js" async></script>}
   </body>
 </html>
