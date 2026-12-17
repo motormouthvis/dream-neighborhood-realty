@@ -21,3 +21,16 @@ export function resolveMode({ scriptMode, containerMode, hasContainer } = {}) {
   if (hasContainer) return "inline";
   return "popup";
 }
+
+// Which experiences the box shows. data-show="ask", "talk", or "ask,talk".
+// The script tag wins when it has the attribute. An unknown name, or no
+// recognized name, shows both. Order and spaces around the comma don't matter.
+export function resolveShow({ scriptShow, containerShow } = {}) {
+  const raw = scriptShow !== undefined ? scriptShow : containerShow;
+  if (raw == null) return { ask: true, talk: true };
+  const tokens = String(raw).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!tokens.length || tokens.some((t) => t !== "ask" && t !== "talk")) {
+    return { ask: true, talk: true };
+  }
+  return { ask: tokens.includes("ask"), talk: tokens.includes("talk") };
+}

@@ -16,8 +16,9 @@ export function getStaticPaths() {
 }
 
 const { p } = Astro.props;
-// Two existing listings only, so the floating Ask launcher can be tried without covering the rest of the site.
-const askPopup = p.slug === "2436-lake-view-ave" || p.slug === "6947-oporto-drive";
+// Lake View and Oporto keep the default pop-up (Ask and Talk). West Temple is talk-only.
+const askShow = p.slug === "199-west-temple-street" ? "talk" : "";
+const askPopup = !!askShow || p.slug === "2436-lake-view-ave" || p.slug === "6947-oporto-drive";
 const agent = agents[p.agent];
 const similar = properties
   .filter((x) => x.slug !== p.slug && x.neighborhood === p.neighborhood)
@@ -39,6 +40,7 @@ const facts = [
   listing={p}
   disablePopup={true}
   askPopup={askPopup}
+  askShow={askShow}
 >
   <article itemscope itemtype="https://schema.org/SingleFamilyResidence">
     <!-- Breadcrumb + heading -->
