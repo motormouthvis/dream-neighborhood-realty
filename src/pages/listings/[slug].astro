@@ -17,7 +17,9 @@ export function getStaticPaths() {
 const { p } = Astro.props;
 // Lake View and Oporto keep the default pop-up (Ask and Talk). West Temple is talk-only.
 const askShow = p.slug === "199-west-temple-street" ? "talk" : "";
-const askPopup = !!askShow || p.slug === "2436-lake-view-ave" || p.slug === "6947-oporto-drive";
+// 6947 Oporto Drive is the test page for the hosted dn-data widget (popup, loaded at the end of the page).
+const hostedWidget = p.slug === "6947-oporto-drive";
+const askPopup = !!askShow || p.slug === "2436-lake-view-ave";
 const agent = agents[p.agent];
 const similar = properties
   .filter((x) => x.slug !== p.slug && x.neighborhood === p.neighborhood)
@@ -112,7 +114,7 @@ const facts = [
         </div>
 
         {/* Listings with the floating launcher use only that pop-up. The rest keep the inline card. */}
-        {!askPopup && (
+        {!askPopup && !hostedWidget && (
           <div class="mt-10" id="ask-dream-neighborhood">
             <AskEmbed address={fullAddress(p)} />
           </div>
@@ -153,4 +155,16 @@ const facts = [
       </div>
     </section>
   </article>
+
+    {/* Test: hosted dn-data Ask/Talk pop-up on 6947 Oporto Drive only. */}
+    {hostedWidget && (
+      <script
+        is:inline
+        src="https://data.dreamneighborhood.com/widget/p9stXZHrTjb4/ask.js"
+        async
+        data-address={fullAddress(p)}
+        data-show="both"
+      ></script>
+    )}
 </Base>
+
